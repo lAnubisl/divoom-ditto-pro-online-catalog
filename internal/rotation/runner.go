@@ -154,73 +154,109 @@ func (r *Runner) run(ctx context.Context) {
 		halted := r.halted
 		r.mu.Unlock()
 		if !prefs.Enabled || halted {
-			select {
-			case <-ctx.Done():
+			if !r.waitForChange(ctx) {
 				return
-			case <-r.changed:
-				continue
 			}
+			continue
 		}
 		r.mu.Lock()
 		next := r.next
 		r.mu.Unlock()
-		timer := time.NewTimer(time.Until(next))
-		select {
-		case <-ctx.Done():
-			timer.Stop()
+		scheduled, stopped := r.waitForSchedule(ctx, next)
+		if stopped {
 			return
-		case <-r.changed:
-			timer.Stop()
-			continue
-		case <-timer.C:
 		}
-		r.mu.Lock()
-		// Re-read under the notification lock so a manual pause cannot be missed
-		// between choosing a cycle and publishing its cancellation function.
-		prefs, err = r.settings.Read()
-		if err != nil || !prefs.Enabled || ctx.Err() != nil || time.Now().Before(r.next) {
-			r.mu.Unlock()
+		if !scheduled {
 			continue
 		}
-		interval, duration := prefs.Timing()
-		next = r.next
-		// Track immediate schedule changes made while this cycle is running.
-		r.rescheduled = false
-		cycleCtx, cancel := context.WithCancel(ctx)
-		r.cancel = cancel
-		r.takeover = false
-		r.running = true
-		r.mu.Unlock()
-		err = r.cycle(cycleCtx, duration)
-		cancelled := cycleCtx.Err() != nil
-		cancel()
-		r.mu.Lock()
-		r.cancel = nil
-		r.running = false
-		var restoreErr *clockRestoreError
-		if errors.As(err, &restoreErr) {
-			r.halted = true
-			if saveErr := r.settings.Update(func(v *settings.Values) { v.Enabled = false }); saveErr != nil {
-				log.Printf("save stopped autoplay: %v", saveErr)
-			}
-			r.lastError = "Could not restore the clock. Autoplay has stopped; check the device."
-		} else if err != nil && !cancelled {
-			r.lastError = "Automatic playback failed. We will retry in the next cycle."
-		} else if err == nil {
-			r.lastError = ""
+		cycle, ok := r.startCycle(ctx)
+		if !ok {
+			continue
 		}
-		if !r.rescheduled {
-			r.next = next.Add(interval)
-			for !r.next.After(time.Now()) {
-				r.next = r.next.Add(interval)
-			}
-		}
-		r.mu.Unlock()
-		if err != nil && !cancelled {
-			log.Printf("Automatic cycle: %v", err)
-		}
+		err = r.cycle(cycle.ctx, cycle.duration)
+		cancelled := cycle.ctx.Err() != nil
+		cycle.cancel()
+		r.finishCycle(cycle, err, cancelled)
 		if ctx.Err() != nil {
 			return
 		}
+	}
+}
+
+type scheduledCycle struct {
+	next     time.Time
+	interval time.Duration
+	duration time.Duration
+	ctx      context.Context
+	cancel   context.CancelFunc
+}
+
+func (r *Runner) waitForChange(ctx context.Context) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-r.changed:
+		return true
+	}
+}
+
+func (r *Runner) waitForSchedule(ctx context.Context, next time.Time) (scheduled, stopped bool) {
+	timer := time.NewTimer(time.Until(next))
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false, true
+	case <-r.changed:
+		return false, false
+	case <-timer.C:
+		return true, false
+	}
+}
+
+func (r *Runner) startCycle(ctx context.Context) (scheduledCycle, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	// Re-read under the notification lock so a manual pause cannot be missed
+	// between choosing a cycle and publishing its cancellation function.
+	prefs, err := r.settings.Read()
+	if err != nil || !prefs.Enabled || ctx.Err() != nil || time.Now().Before(r.next) {
+		return scheduledCycle{}, false
+	}
+	interval, duration := prefs.Timing()
+	cycle := scheduledCycle{next: r.next, interval: interval, duration: duration}
+	// Track immediate schedule changes made while this cycle is running.
+	r.rescheduled = false
+	cycle.ctx, cycle.cancel = context.WithCancel(ctx)
+	r.cancel = cycle.cancel
+	r.takeover = false
+	r.running = true
+	return cycle, true
+}
+
+func (r *Runner) finishCycle(cycle scheduledCycle, err error, cancelled bool) {
+	r.mu.Lock()
+	r.cancel = nil
+	r.running = false
+	var restoreErr *clockRestoreError
+	if errors.As(err, &restoreErr) {
+		r.halted = true
+		if saveErr := r.settings.Update(func(v *settings.Values) { v.Enabled = false }); saveErr != nil {
+			log.Printf("save stopped autoplay: %v", saveErr)
+		}
+		r.lastError = "Could not restore the clock. Autoplay has stopped; check the device."
+	} else if err != nil && !cancelled {
+		r.lastError = "Automatic playback failed. We will retry in the next cycle."
+	} else if err == nil {
+		r.lastError = ""
+	}
+	if !r.rescheduled {
+		r.next = cycle.next.Add(cycle.interval)
+		for !r.next.After(time.Now()) {
+			r.next = r.next.Add(cycle.interval)
+		}
+	}
+	r.mu.Unlock()
+	if err != nil && !cancelled {
+		log.Printf("Automatic cycle: %v", err)
 	}
 }

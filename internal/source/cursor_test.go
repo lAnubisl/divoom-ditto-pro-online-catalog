@@ -183,49 +183,62 @@ func TestEmptyAndFilteredSourcesResetCursor(t *testing.T) {
 
 func TestCandidateFailuresPreserveCursor(t *testing.T) {
 	for _, failure := range []string{"page", "cancel", "save", "limit"} {
-		t.Run(failure, func(t *testing.T) {
-			page := 3
-			if failure == "limit" {
-				page = 10000
-			}
-			prefs, path := cursorStore(t, page, 31)
-			before := cursorValues(t, prefs)
-			api := &cursorAPI{pages: map[int][]gallery.Item{page: cursorItems(31, 32)}}
-			a := cursorAdapter(t, api, prefs)
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			switch failure {
-			case "page":
-				api.pageError = errors.New("network timeout")
-			case "cancel":
-				api.onPage = cancel
-			case "save":
-				if err := os.Remove(path); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Mkdir(path, 0700); err != nil {
-					t.Fatal(err)
-				}
-			case "limit":
-				api.pages[page] = cursorItems(31)
-			}
-			_, err := a.nextCandidate(ctx)
-			if err == nil || errors.Is(err, ErrEmptyGallery) {
-				t.Fatalf("expected failure: %v", err)
-			}
-			if failure == "page" && !errors.Is(err, api.pageError) {
-				t.Fatalf("lost page error: %v", err)
-			}
-			if failure == "cancel" && !errors.Is(err, context.Canceled) {
-				t.Fatalf("lost cancellation: %v", err)
-			}
-			if failure == "save" && !strings.Contains(err.Error(), "save source cursor") {
-				t.Fatalf("lost save error: %v", err)
-			}
-			if got := cursorValues(t, prefs); got != before {
-				t.Fatalf("failed request changed cursor: %+v", got)
-			}
-		})
+		t.Run(failure, func(t *testing.T) { testCandidateFailure(t, failure) })
+	}
+}
+
+func testCandidateFailure(t *testing.T, failure string) {
+	t.Helper()
+	page := 3
+	if failure == "limit" {
+		page = 10000
+	}
+	prefs, path := cursorStore(t, page, 31)
+	before := cursorValues(t, prefs)
+	api := &cursorAPI{pages: map[int][]gallery.Item{page: cursorItems(31, 32)}}
+	a := cursorAdapter(t, api, prefs)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	configureCandidateFailure(t, failure, api, path, page, cancel)
+	_, err := a.nextCandidate(ctx)
+	assertCandidateFailure(t, failure, err, api)
+	if got := cursorValues(t, prefs); got != before {
+		t.Fatalf("failed request changed cursor: %+v", got)
+	}
+}
+
+func configureCandidateFailure(t *testing.T, failure string, api *cursorAPI, path string, page int, cancel context.CancelFunc) {
+	t.Helper()
+	switch failure {
+	case "page":
+		api.pageError = errors.New("network timeout")
+	case "cancel":
+		api.onPage = cancel
+	case "save":
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+	case "limit":
+		api.pages[page] = cursorItems(31)
+	}
+}
+
+func assertCandidateFailure(t *testing.T, failure string, err error, api *cursorAPI) {
+	t.Helper()
+	if err == nil || errors.Is(err, ErrEmptyGallery) {
+		t.Fatalf("expected failure: %v", err)
+	}
+	if failure == "page" && !errors.Is(err, api.pageError) {
+		t.Fatalf("lost page error: %v", err)
+	}
+	if failure == "cancel" && !errors.Is(err, context.Canceled) {
+		t.Fatalf("lost cancellation: %v", err)
+	}
+	if failure == "save" && !strings.Contains(err.Error(), "save source cursor") {
+		t.Fatalf("lost save error: %v", err)
 	}
 }
 

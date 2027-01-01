@@ -99,44 +99,47 @@ func TestRunnerUsesEachCandidateInAdapterOrder(t *testing.T) {
 
 func TestRunnerAdvancesOnNextCycleAfterFailure(t *testing.T) {
 	for _, stage := range []string{"download", "decode", "upload"} {
-		t.Run(stage, func(t *testing.T) {
-			failure := errors.New("network timeout")
-			if stage == "decode" {
-				failure = animation.ErrUnsupportedFormat
+		t.Run(stage, func(t *testing.T) { testRunnerFailureStage(t, stage) })
+	}
+}
+
+func testRunnerFailureStage(t *testing.T, stage string) {
+	t.Helper()
+	failure := errors.New("network timeout")
+	if stage == "decode" {
+		failure = animation.ErrUnsupportedFormat
+	}
+	s := &testSource{items: []gallery.Item{{ID: 1}, {ID: 2}}}
+	d := &testDisplay{}
+	if stage == "upload" {
+		d.failure = failure
+	} else {
+		s.onLoad = func(id int64) error {
+			if id == 1 {
+				return failure
 			}
-			s := &testSource{items: []gallery.Item{{ID: 1}, {ID: 2}}}
-			d := &testDisplay{}
-			if stage == "upload" {
-				d.failure = failure
-			} else {
-				s.onLoad = func(id int64) error {
-					if id == 1 {
-						return failure
-					}
-					return nil
-				}
-			}
-			r := New(newPreferences(t), s, d)
-			if err := r.cycle(context.Background(), 0); !errors.Is(err, failure) {
-				t.Fatalf("lost failure: %v", err)
-			}
-			if s.requests != 1 || !reflect.DeepEqual(s.loads, []int64{1}) {
-				t.Fatalf("retried in failed iteration: requests=%d loads=%v", s.requests, s.loads)
-			}
-			if d.locked {
-				t.Fatal("failed cycle kept display lock")
-			}
-			if stage == "upload" && !d.restored {
-				t.Fatal("failed upload did not restore clock")
-			}
-			d.failure = nil
-			if err := r.cycle(context.Background(), 0); err != nil {
-				t.Fatal(err)
-			}
-			if s.requests != 2 || !reflect.DeepEqual(s.loads, []int64{1, 2}) {
-				t.Fatalf("did not advance: requests=%d loads=%v", s.requests, s.loads)
-			}
-		})
+			return nil
+		}
+	}
+	r := New(newPreferences(t), s, d)
+	if err := r.cycle(context.Background(), 0); !errors.Is(err, failure) {
+		t.Fatalf("lost failure: %v", err)
+	}
+	if s.requests != 1 || !reflect.DeepEqual(s.loads, []int64{1}) {
+		t.Fatalf("retried in failed iteration: requests=%d loads=%v", s.requests, s.loads)
+	}
+	if d.locked {
+		t.Fatal("failed cycle kept display lock")
+	}
+	if stage == "upload" && !d.restored {
+		t.Fatal("failed upload did not restore clock")
+	}
+	d.failure = nil
+	if err := r.cycle(context.Background(), 0); err != nil {
+		t.Fatal(err)
+	}
+	if s.requests != 2 || !reflect.DeepEqual(s.loads, []int64{1, 2}) {
+		t.Fatalf("did not advance: requests=%d loads=%v", s.requests, s.loads)
 	}
 }
 
@@ -155,38 +158,41 @@ func TestRunnerReturnsSourceErrorsWithoutLoading(t *testing.T) {
 
 func TestRunnerCancellationStopsWorkAndRestoresClock(t *testing.T) {
 	for _, stage := range []string{"before candidate", "after candidate", "during load", "after send", "manual takeover"} {
-		t.Run(stage, func(t *testing.T) {
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			s := &testSource{items: []gallery.Item{{ID: 1}, {ID: 2}}}
-			d := &testDisplay{}
-			r := New(newPreferences(t), s, d)
-			switch stage {
-			case "before candidate":
-				cancel()
-			case "after candidate":
-				s.onCandidate = cancel
-			case "during load":
-				s.onLoad = func(int64) error { cancel(); return context.Canceled }
-			case "after send":
-				d.onSend = cancel
-			case "manual takeover":
-				d.onSend = func() { r.mu.Lock(); r.takeover = true; r.mu.Unlock(); cancel() }
-			}
-			if err := r.cycle(ctx, time.Hour); !errors.Is(err, context.Canceled) {
-				t.Fatalf("lost cancellation: %v", err)
-			}
-			if d.locked {
-				t.Fatal("cancelled cycle retained lock")
-			}
-			sent := stage == "after send" || stage == "manual takeover"
-			if (d.sends != 0) != sent {
-				t.Fatalf("unexpected send count: %d", d.sends)
-			}
-			if d.restored != (stage == "after send") {
-				t.Fatalf("unexpected restoration: %v", d.restored)
-			}
-		})
+		t.Run(stage, func(t *testing.T) { testRunnerCancellationStage(t, stage) })
+	}
+}
+
+func testRunnerCancellationStage(t *testing.T, stage string) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	s := &testSource{items: []gallery.Item{{ID: 1}, {ID: 2}}}
+	d := &testDisplay{}
+	r := New(newPreferences(t), s, d)
+	switch stage {
+	case "before candidate":
+		cancel()
+	case "after candidate":
+		s.onCandidate = cancel
+	case "during load":
+		s.onLoad = func(int64) error { cancel(); return context.Canceled }
+	case "after send":
+		d.onSend = cancel
+	case "manual takeover":
+		d.onSend = func() { r.mu.Lock(); r.takeover = true; r.mu.Unlock(); cancel() }
+	}
+	if err := r.cycle(ctx, time.Hour); !errors.Is(err, context.Canceled) {
+		t.Fatalf("lost cancellation: %v", err)
+	}
+	if d.locked {
+		t.Fatal("cancelled cycle retained lock")
+	}
+	sent := stage == "after send" || stage == "manual takeover"
+	if (d.sends != 0) != sent {
+		t.Fatalf("unexpected send count: %d", d.sends)
+	}
+	if d.restored != (stage == "after send") {
+		t.Fatalf("unexpected restoration: %v", d.restored)
 	}
 }
 

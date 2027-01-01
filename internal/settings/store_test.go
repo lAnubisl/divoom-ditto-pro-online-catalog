@@ -203,49 +203,52 @@ func TestNewReportsInitialSaveFailure(t *testing.T) {
 
 func TestRejectedUpdatePreservesSnapshot(t *testing.T) {
 	for _, failure := range []string{"validation", "save"} {
-		t.Run(failure, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "settings.json")
-			store := newStore(t, path, defaults())
-			before := readValues(t, store)
-			if failure == "save" {
-				// A directory cannot be replaced by the atomic file rename.
-				if err := os.Remove(path); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Mkdir(path, 0700); err != nil {
-					t.Fatal(err)
-				}
-			}
-			err := store.Update(func(v *settings.Values) {
-				v.SourceName = "must not be published"
-				if failure == "validation" {
-					v.Duration = "invalid"
-				}
-			})
-			if err == nil {
-				t.Fatal("expected rejected update")
-			}
-			if got := readValues(t, store); got != before {
-				t.Fatalf("failed update changed memory: %+v", got)
-			}
-			if failure == "save" {
-				if err := os.Remove(path); err != nil {
-					t.Fatal(err)
-				}
-			} else if got := readValues(t, newStore(t, path, defaults())); got != before {
-				t.Fatalf("failed validation changed disk: %+v", got)
-			}
-			if err := store.Update(func(v *settings.Values) { v.SourceName = "retry" }); err != nil {
-				t.Fatal(err)
-			}
-			before.SourceName = "retry"
-			if got := readValues(t, store); got != before {
-				t.Fatalf("retry memory = %+v", got)
-			}
-			if got := readValues(t, newStore(t, path, defaults())); got != before {
-				t.Fatalf("retry disk = %+v", got)
-			}
-		})
+		t.Run(failure, func(t *testing.T) { testRejectedUpdate(t, failure) })
+	}
+}
+
+func testRejectedUpdate(t *testing.T, failure string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "settings.json")
+	store := newStore(t, path, defaults())
+	before := readValues(t, store)
+	if failure == "save" {
+		// A directory cannot be replaced by the atomic file rename.
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := store.Update(func(v *settings.Values) {
+		v.SourceName = "must not be published"
+		if failure == "validation" {
+			v.Duration = "invalid"
+		}
+	})
+	if err == nil {
+		t.Fatal("expected rejected update")
+	}
+	if got := readValues(t, store); got != before {
+		t.Fatalf("failed update changed memory: %+v", got)
+	}
+	if failure == "save" {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+	} else if got := readValues(t, newStore(t, path, defaults())); got != before {
+		t.Fatalf("failed validation changed disk: %+v", got)
+	}
+	if err := store.Update(func(v *settings.Values) { v.SourceName = "retry" }); err != nil {
+		t.Fatal(err)
+	}
+	before.SourceName = "retry"
+	if got := readValues(t, store); got != before {
+		t.Fatalf("retry memory = %+v", got)
+	}
+	if got := readValues(t, newStore(t, path, defaults())); got != before {
+		t.Fatalf("retry disk = %+v", got)
 	}
 }
 
