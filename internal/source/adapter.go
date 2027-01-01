@@ -78,35 +78,23 @@ func (a *Adapter) nextCandidate(ctx context.Context) (gallery.Item, error) {
 	if err != nil {
 		return gallery.Item{}, err
 	}
-	page, previous := max(1, prefs.SourcePage), prefs.PreviousItemID
+	return a.findCandidate(ctx, prefs, max(1, prefs.SourcePage), prefs.PreviousItemID)
+}
+
+func (a *Adapter) findCandidate(ctx context.Context, prefs settings.Values, page int, previous int64) (gallery.Item, error) {
 	wrapped := false
 	for page <= 10000 {
 		if err := ctx.Err(); err != nil {
 			return gallery.Item{}, err
 		}
-		result, err := a.fetchPage(ctx, prefs.Source, prefs.SourceID, page)
+		item, found, hasMore, err := a.candidateOnPage(ctx, prefs, page, previous)
 		if err != nil {
-			return gallery.Item{}, fmt.Errorf("gallery page %d: %w", page, err)
+			return gallery.Item{}, err
 		}
-		// Locate the previous item before selecting the next eligible metadata.
-		start := 0
-		if previous != 0 {
-			for i, item := range result.Items {
-				if item.ID == previous {
-					start = i + 1
-					break
-				}
-			}
+		if found {
+			return item, nil
 		}
-		for _, item := range result.Items[start:] {
-			if item.Selectable(prefs.Source == "album") {
-				if err := a.saveCursor(ctx, prefs, page, item.ID); err != nil {
-					return gallery.Item{}, err
-				}
-				return item, nil
-			}
-		}
-		if !result.HasMore() {
+		if !hasMore {
 			if err := a.saveCursor(ctx, prefs, 0, 0); err != nil {
 				return gallery.Item{}, err
 			}
@@ -120,6 +108,36 @@ func (a *Adapter) nextCandidate(ctx context.Context) (gallery.Item, error) {
 		previous = 0
 	}
 	return gallery.Item{}, errors.New("gallery exceeds page limit")
+}
+
+func (a *Adapter) candidateOnPage(ctx context.Context, prefs settings.Values, page int, previous int64) (gallery.Item, bool, bool, error) {
+	result, err := a.fetchPage(ctx, prefs.Source, prefs.SourceID, page)
+	if err != nil {
+		return gallery.Item{}, false, false, fmt.Errorf("gallery page %d: %w", page, err)
+	}
+	start := indexAfter(result.Items, previous)
+	for _, item := range result.Items[start:] {
+		if !item.Selectable(prefs.Source == "album") {
+			continue
+		}
+		if err := a.saveCursor(ctx, prefs, page, item.ID); err != nil {
+			return gallery.Item{}, false, false, err
+		}
+		return item, true, result.HasMore(), nil
+	}
+	return gallery.Item{}, false, result.HasMore(), nil
+}
+
+func indexAfter(items []gallery.Item, id int64) int {
+	if id == 0 {
+		return 0
+	}
+	for i, item := range items {
+		if item.ID == id {
+			return i + 1
+		}
+	}
+	return 0
 }
 
 func (a *Adapter) saveCursor(ctx context.Context, prefs settings.Values, page int, previous int64) error {
