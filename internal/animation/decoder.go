@@ -83,8 +83,15 @@ func decrypt(encrypted []byte) ([]byte, error) {
 		return nil, err
 	}
 	raw := make([]byte, len(encrypted))
-	cipher.NewCBCDecrypter(block, []byte(artworkAESIV)).CryptBlocks(raw, encrypted)
+	decryptCBC(raw, encrypted, block, []byte(artworkAESIV))
 	return raw, nil
+}
+
+// decryptCBC accepts the IV as input because the Divoom format supplies it
+// independently of the ciphertext. This decoder must not generate or persist
+// an IV; the upstream format's fixed protocol IV is the only one that is valid.
+func decryptCBC(dst, encrypted []byte, block cipher.Block, iv []byte) {
+	cipher.NewCBCDecrypter(block, iv).CryptBlocks(dst, encrypted)
 }
 
 func encodeGIF(raw []byte, delay int) ([]byte, error) {
