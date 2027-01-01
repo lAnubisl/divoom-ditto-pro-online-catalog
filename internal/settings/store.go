@@ -63,7 +63,7 @@ func decodeValues(data []byte) (Values, error) {
 	if err := decoder.Decode(&v); err != nil {
 		return Values{}, err
 	}
-	if err := decoder.Decode(new(any)); err != io.EOF {
+	if decoder.Decode(new(any)) != io.EOF {
 		return Values{}, errors.New("unexpected data after autoplay settings")
 	}
 	if err := v.validate(); err != nil {
