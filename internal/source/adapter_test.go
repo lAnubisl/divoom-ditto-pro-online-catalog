@@ -189,15 +189,17 @@ func TestSupportedArtworkIsDownloadedOnce(t *testing.T) {
 	}
 	raw := make([]byte, 769)
 	raw[0] = 8
-	block, err := aes.NewCipher([]byte("78hrey23y28ogs89"))
+	testKey := []byte("test-key-1234567")
+	testIV := []byte("test-vector-0001")
+	block, err := aes.NewCipher(testKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cipher.NewCBCEncrypter(block, []byte("1234567890123456")).CryptBlocks(raw[1:], make([]byte, 768))
+	cipher.NewCBCEncrypter(block, testIV).CryptBlocks(raw[1:], make([]byte, 768))
 	item := gallery.Item{ID: 42, FileID: "artwork", Type: 1, Size: 1}
 	api := &testAPI{raw: raw, items: []gallery.Item{item}}
 	prefs, _ := cursorStore(t, 1, 0)
-	adapter := New(api, cache, prefs)
+	adapter := New(api, cache, prefs, animation.Credentials{Key: testKey, IV: testIV})
 	for i := 0; i < 2; i++ {
 		if data, err := adapter.NextAnimation(context.Background()); err != nil || len(data) == 0 {
 			t.Fatalf("next animation: bytes=%d err=%v", len(data), err)

@@ -6,7 +6,7 @@ Formats 8 and 12 were investigated on 2026-10-14 using the extracted Android app
 
 ## Shared encoding
 
-All three formats are proprietary RGB containers, rather than PNG/JPEG/GIF files. Dispatch uses the downloaded file's first byte. The header is unencrypted; the remaining payload uses AES-128-CBC with key `78hrey23y28ogs89` and IV `1234567890123456`. The Android helper uses `AES/CBC/NoPadding`. No compression library or Android native code is required by the client.
+All three formats are proprietary RGB containers, rather than PNG/JPEG/GIF files. Dispatch uses the downloaded file's first byte. The header is unencrypted; the remaining payload uses AES-CBC with the Android helper's `AES/CBC/NoPadding` mode. The application reads its AES key and 16-byte initialization vector from `DIVOOM_ARTWORK_AES_KEY` and `DIVOOM_ARTWORK_AES_IV`. No compression library or Android native code is required by the client.
 
 Each 16x16 frame or tile contains 768 bytes: 256 row-major pixels, with three bytes per pixel in red, green, blue order. Pixels are opaque.
 

@@ -3,6 +3,7 @@
 package config
 
 import (
+	"crypto/aes"
 	"errors"
 	"net"
 	"net/url"
@@ -10,6 +11,23 @@ import (
 	"strconv"
 	"strings"
 )
+
+type ArtworkCrypto struct {
+	Key []byte
+	IV  []byte
+}
+
+func LoadArtworkCrypto() (ArtworkCrypto, error) {
+	key := []byte(os.Getenv("DIVOOM_ARTWORK_AES_KEY"))
+	iv := []byte(os.Getenv("DIVOOM_ARTWORK_AES_IV"))
+	if len(key) != 16 && len(key) != 24 && len(key) != 32 {
+		return ArtworkCrypto{}, errors.New("set DIVOOM_ARTWORK_AES_KEY to a 16-, 24-, or 32-byte AES key")
+	}
+	if len(iv) != aes.BlockSize {
+		return ArtworkCrypto{}, errors.New("set DIVOOM_ARTWORK_AES_IV to a 16-byte value")
+	}
+	return ArtworkCrypto{Key: key, IV: iv}, nil
+}
 
 func LoadGalleryAccount() (GalleryAccount, error) {
 	a := GalleryAccount{Email: strings.TrimSpace(os.Getenv("DIVOOM_GALLERY_EMAIL")), Password: os.Getenv("DIVOOM_GALLERY_PASSWORD")}
