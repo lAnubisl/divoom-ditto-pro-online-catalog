@@ -26,6 +26,7 @@ type Adapter struct {
 	media      *media.Store
 	gate       chan struct{}
 	lastPage   *cachedPage
+	crypto     []animation.Credentials
 }
 
 type cachedPage struct {
@@ -35,8 +36,8 @@ type cachedPage struct {
 	result   gallery.Page
 }
 
-func New(api API, media *media.Store, prefs *settings.Store) *Adapter {
-	return &Adapter{settings: prefs, candidates: make(chan struct{}, 1), api: api, media: media, gate: make(chan struct{}, 1)}
+func New(api API, media *media.Store, prefs *settings.Store, credentials ...animation.Credentials) *Adapter {
+	return &Adapter{settings: prefs, candidates: make(chan struct{}, 1), api: api, media: media, gate: make(chan struct{}, 1), crypto: credentials}
 }
 
 func (a *Adapter) acquire(ctx context.Context) error {
@@ -181,7 +182,7 @@ func (a *Adapter) Animation(ctx context.Context, item gallery.Item) ([]byte, err
 	if err != nil {
 		return nil, fmt.Errorf("download artwork: %w", err)
 	}
-	data, err := animation.Decode(raw)
+	data, err := animation.Decode(raw, a.crypto...)
 	if err != nil {
 		format := -1
 		if len(raw) > 0 {

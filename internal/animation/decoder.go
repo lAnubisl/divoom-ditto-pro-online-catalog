@@ -27,18 +27,25 @@ const (
 	minGIFDelay                = 1 // Centiseconds.
 	gifLoopForever             = 0
 	opaqueAlpha                = 255
-	artworkAESKey              = "78hrey23y28ogs89"
-	artworkAESIV               = "1234567890123456"
 )
+
+type Credentials struct {
+	Key []byte
+	IV  []byte
+}
 
 // Decode converts Divoom still (8), animation (9), and scrolling (12) artwork
 // into a 16x16 GIF. See docs/artwork-formats.md for the recovered layouts.
-func Decode(data []byte) ([]byte, error) {
+func Decode(data []byte, credentials ...Credentials) ([]byte, error) {
 	if len(data) > media.MaxArtworkSize {
 		return nil, errors.New("artwork exceeds size limit")
 	}
 	if len(data) == 0 {
 		return nil, errors.New("empty artwork")
+	}
+	var crypto Credentials
+	if len(credentials) > 0 {
+		crypto = credentials[0]
 	}
 	var raw []byte
 	delay := minGIFDelay
@@ -48,7 +55,7 @@ func Decode(data []byte) ([]byte, error) {
 		if len(data) != 1+bytesPerFrame {
 			return nil, errors.New("invalid still image length")
 		}
-		raw, err = decrypt(data[1:])
+		raw, err = decrypt(data[1:], crypto)
 	case FormatAnimation, FormatScroll:
 		if len(data) < headerSize {
 			return nil, errors.New("truncated artwork header")
@@ -56,7 +63,7 @@ func Decode(data []byte) ([]byte, error) {
 		if data[0] == FormatScroll && len(data) != headerSize+4*bytesPerFrame {
 			return nil, errors.New("invalid scrolling image length")
 		}
-		raw, err = decrypt(data[headerSize:])
+		raw, err = decrypt(data[headerSize:], crypto)
 		// Round milliseconds to the nearest GIF centisecond.
 		delay = (int(binary.BigEndian.Uint16(data[delayOffset:headerSize])) + millisecondsPerCentisecond/2) / millisecondsPerCentisecond
 		if delay < minGIFDelay {
@@ -74,16 +81,22 @@ func Decode(data []byte) ([]byte, error) {
 	return encodeGIF(raw, delay)
 }
 
-func decrypt(encrypted []byte) ([]byte, error) {
+func decrypt(encrypted []byte, crypto Credentials) ([]byte, error) {
 	if len(encrypted) == 0 || len(encrypted)%aes.BlockSize != 0 {
 		return nil, errors.New("invalid encrypted frame length")
 	}
-	block, err := aes.NewCipher([]byte(artworkAESKey))
+	if len(crypto.Key) == 0 {
+		return nil, errors.New("artwork AES key is not configured")
+	}
+	if len(crypto.IV) != aes.BlockSize {
+		return nil, errors.New("artwork AES IV must be 16 bytes")
+	}
+	block, err := aes.NewCipher(crypto.Key)
 	if err != nil {
 		return nil, err
 	}
 	raw := make([]byte, len(encrypted))
-	cipher.NewCBCDecrypter(block, []byte(artworkAESIV)).CryptBlocks(raw, encrypted)
+	cipher.NewCBCDecrypter(block, crypto.IV).CryptBlocks(raw, encrypted)
 	return raw, nil
 }
 

@@ -50,6 +50,8 @@ $env:DIVOOM_API_KEY = 'YOUR-API-KEY'
 $env:DIVOOM_GALLERY_EMAIL = 'your@email.example'
 $env:DIVOOM_GALLERY_PASSWORD = 'your-gallery-password'
 $env:DIVOOM_WEB_PASSWORD = 'your-private-web-password'
+$env:DIVOOM_ARTWORK_AES_KEY = 'replace-with-a-16-24-or-32-byte-key'
+$env:DIVOOM_ARTWORK_AES_IV = 'replace-with-16-byte-iv'
 
 go run ./cmd/server
 ```
@@ -71,6 +73,8 @@ priority on subsequent starts.
 | `DIVOOM_WEB_HOST` | `127.0.0.1` | Address the web server listens on |
 | `DIVOOM_WEB_PORT` | `8090` | Web server port |
 | `DATA_DIR` | `var/lib/divoom_gallery_web/` | Directory for settings and cached artwork |
+| `DIVOOM_ARTWORK_AES_KEY` | Required | Artwork AES key (16, 24, or 32 bytes) |
+| `DIVOOM_ARTWORK_AES_IV` | Required | Artwork AES initialization vector (16 bytes) |
 
 The default data directory is relative to the working directory. Downloaded
 artwork is cached without automatic eviction. For access from another machine,

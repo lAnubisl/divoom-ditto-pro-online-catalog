@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"divoom-gallery-client/internal/animation"
 	"divoom-gallery-client/internal/config"
 	"divoom-gallery-client/internal/device"
 	"divoom-gallery-client/internal/gallery"
@@ -59,6 +60,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	artworkCrypto, err := config.LoadArtworkCrypto()
+	if err != nil {
+		return err
+	}
 	metricsConfig, err := config.LoadMetrics()
 	if err != nil {
 		return err
@@ -79,7 +84,7 @@ func run() error {
 		requestMetrics = client
 	}
 	api := gallery.New(gallery.Options{Email: account.Email, Password: account.Password, Metrics: requestMetrics})
-	animationSource := source.New(api, mediaStore, prefs)
+	animationSource := source.New(api, mediaStore, prefs, animation.Credentials{Key: artworkCrypto.Key, IV: artworkCrypto.IV})
 	deviceDisplay := device.New(d, requestMetrics)
 	if err := deviceDisplay.Health(ctx); err != nil {
 		return fmt.Errorf("device API health: %w", err)
