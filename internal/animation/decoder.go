@@ -83,6 +83,8 @@ func decrypt(encrypted []byte) ([]byte, error) {
 		return nil, err
 	}
 	raw := make([]byte, len(encrypted))
+	// NOSONAR(go:S5542): upstream artwork uses this proprietary AES-128-CBC/NoPadding format;
+	// changing the mode would make all existing format 8, 9, and 12 payloads undecodable.
 	cipher.NewCBCDecrypter(block, []byte(artworkAESIV)).CryptBlocks(raw, encrypted)
 	return raw, nil
 }
