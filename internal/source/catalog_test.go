@@ -122,7 +122,7 @@ func TestIndependentBrowsersAndAutoplay(t *testing.T) {
 	if err != nil || !bytes.Equal(got, first) {
 		t.Fatalf("online: %v", err)
 	}
-	before, _ := prefs.Read()
+	before := prefs.Read()
 	if before.Source != "category" || before.SourceID != 3 || before.PreviousItemID != 11 {
 		t.Fatal(before)
 	}
@@ -140,7 +140,7 @@ func TestIndependentBrowsersAndAutoplay(t *testing.T) {
 			t.Fatal(page, err)
 		}
 	}
-	after, _ := prefs.Read()
+	after := prefs.Read()
 	if !reflect.DeepEqual(before, after) {
 		t.Fatal("offline playback moved online cursor")
 	}
@@ -174,7 +174,7 @@ func TestOfflineSkipsMissingAndRestoresOnline(t *testing.T) {
 	if _, err := a.NextAnimation(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	v, _ := prefs.Read()
+	v := prefs.Read()
 	if v.PreviousItemID != 22 || a.catalog.paused() {
 		t.Fatal(v)
 	}

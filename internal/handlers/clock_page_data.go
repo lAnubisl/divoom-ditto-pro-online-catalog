@@ -5,9 +5,9 @@ import (
 )
 
 type clockPageData struct {
-	Automatic        automaticState
-	CSRF, Error      string
-	Settings         settings.Clock
-	Styles           []int
-	Available, Saved bool
+	Automatic   automaticState
+	CSRF, Error string
+	Settings    settings.Clock
+	Styles      []int
+	Saved       bool
 }

@@ -224,11 +224,7 @@ func TestRunnerWaitsUntilNextScheduledCycleAfterUploadFailure(t *testing.T) {
 	d.onSend = func() { attempts <- time.Now() }
 	r := New(prefs, s, d)
 	ctx, cancel := context.WithCancel(context.Background())
-	done, err := r.Start(ctx)
-	if err != nil {
-		cancel()
-		t.Fatal(err)
-	}
+	done := r.Start(ctx)
 	defer func() { cancel(); <-done }()
 	nextAttempt := func() time.Time {
 		t.Helper()

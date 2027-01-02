@@ -35,15 +35,6 @@ func newStore(t *testing.T, path string, initial settings.Values) *settings.Stor
 	return store
 }
 
-func readValues(t *testing.T, store *settings.Store) settings.Values {
-	t.Helper()
-	v, err := store.Read()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return v
-}
-
 func TestNewLoadsAndReadKeepsSnapshot(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	want := defaults()
@@ -54,18 +45,18 @@ func TestNewLoadsAndReadKeepsSnapshot(t *testing.T) {
 	if err := os.WriteFile(path, []byte("invalid JSON"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	got := readValues(t, store)
+	got := store.Read()
 	if got != want {
 		t.Fatalf("first read = %+v, want %+v", got, want)
 	}
 	got.SourceName = "caller mutation"
-	if got := readValues(t, store); got != want {
+	if got := store.Read(); got != want {
 		t.Fatalf("cached read = %+v, want %+v", got, want)
 	}
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	if got := readValues(t, store); got != want {
+	if got := store.Read(); got != want {
 		t.Fatalf("read after deletion = %+v", got)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -98,10 +89,10 @@ func TestUpdatePersistsSnapshot(t *testing.T) {
 			want.SourceName = "updated"
 			want.StyleColor = "#ABCDEF"
 			retained.SourceName = "later callback mutation"
-			if got := readValues(t, store); got != want {
+			if got := store.Read(); got != want {
 				t.Fatalf("memory = %+v, want %+v", got, want)
 			}
-			if got := readValues(t, newStore(t, path, defaults())); got != want {
+			if got := newStore(t, path, defaults()).Read(); got != want {
 				t.Fatalf("disk = %+v, want %+v", got, want)
 			}
 		})
@@ -114,10 +105,10 @@ func TestNewPersistsDefaultsForMissingFile(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("constructor did not persist defaults: %v", err)
 	}
-	if got := readValues(t, store); got != defaults() {
+	if got := store.Read(); got != defaults() {
 		t.Fatalf("defaults = %+v", got)
 	}
-	if got := readValues(t, newStore(t, path, defaults())); got != defaults() {
+	if got := newStore(t, path, defaults()).Read(); got != defaults() {
 		t.Fatalf("persisted defaults = %+v", got)
 	}
 }
@@ -153,7 +144,7 @@ func TestNewRejectsInvalidSettings(t *testing.T) {
 			want := defaults()
 			want.SourceID = 7
 			writeValues(t, path, want)
-			if got := readValues(t, newStore(t, path, defaults())); got != want {
+			if got := newStore(t, path, defaults()).Read(); got != want {
 				t.Fatalf("new constructor after repair = %+v, want %+v", got, want)
 			}
 		})
@@ -193,10 +184,10 @@ func TestNewReportsInitialSaveFailure(t *testing.T) {
 	if err := os.Remove(parent); err != nil {
 		t.Fatal(err)
 	}
-	if got := readValues(t, newStore(t, path, defaults())); got != defaults() {
+	if got := newStore(t, path, defaults()).Read(); got != defaults() {
 		t.Fatalf("new constructor after repair = %+v", got)
 	}
-	if got := readValues(t, newStore(t, path, defaults())); got != defaults() {
+	if got := newStore(t, path, defaults()).Read(); got != defaults() {
 		t.Fatalf("persisted defaults = %+v", got)
 	}
 }
@@ -211,7 +202,7 @@ func testRejectedUpdate(t *testing.T, failure string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "settings.json")
 	store := newStore(t, path, defaults())
-	before := readValues(t, store)
+	before := store.Read()
 	if failure == "save" {
 		// A directory cannot be replaced by the atomic file rename.
 		if err := os.Remove(path); err != nil {
@@ -230,24 +221,24 @@ func testRejectedUpdate(t *testing.T, failure string) {
 	if err == nil {
 		t.Fatal("expected rejected update")
 	}
-	if got := readValues(t, store); got != before {
+	if got := store.Read(); got != before {
 		t.Fatalf("failed update changed memory: %+v", got)
 	}
 	if failure == "save" {
 		if err := os.Remove(path); err != nil {
 			t.Fatal(err)
 		}
-	} else if got := readValues(t, newStore(t, path, defaults())); got != before {
+	} else if got := newStore(t, path, defaults()).Read(); got != before {
 		t.Fatalf("failed validation changed disk: %+v", got)
 	}
 	if err := store.Update(func(v *settings.Values) { v.SourceName = "retry" }); err != nil {
 		t.Fatal(err)
 	}
 	before.SourceName = "retry"
-	if got := readValues(t, store); got != before {
+	if got := store.Read(); got != before {
 		t.Fatalf("retry memory = %+v", got)
 	}
-	if got := readValues(t, newStore(t, path, defaults())); got != before {
+	if got := newStore(t, path, defaults()).Read(); got != before {
 		t.Fatalf("retry disk = %+v", got)
 	}
 }
@@ -267,11 +258,7 @@ func TestConcurrentReadsAndUpdates(t *testing.T) {
 			defer wg.Done()
 			<-start
 			for j := 0; j < updates; j++ {
-				v, err := store.Read()
-				if err != nil {
-					t.Error(err)
-					return
-				}
+				v := store.Read()
 				if v.Source != "album" || v.SourceID < 1 {
 					t.Errorf("invalid snapshot: %+v", v)
 					return
@@ -287,10 +274,10 @@ func TestConcurrentReadsAndUpdates(t *testing.T) {
 	wg.Wait()
 	want := initial
 	want.SourceID += workers * updates
-	if got := readValues(t, store); got != want {
+	if got := store.Read(); got != want {
 		t.Fatalf("lost updates: got %+v, want %+v", got, want)
 	}
-	if got := readValues(t, newStore(t, path, defaults())); got != want {
+	if got := newStore(t, path, defaults()).Read(); got != want {
 		t.Fatalf("disk differs: got %+v, want %+v", got, want)
 	}
 }
@@ -302,7 +289,7 @@ func TestSourcePageLegacyJSONAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	store := newStore(t, path, defaults())
-	before := readValues(t, store)
+	before := store.Read()
 	if before.SourcePage != 0 || before.PreviousItemID != 0 {
 		t.Fatalf("legacy page=%d", before.SourcePage)
 	}
@@ -312,7 +299,7 @@ func TestSourcePageLegacyJSONAndRestart(t *testing.T) {
 	want := before
 	want.SourcePage = 7
 	want.PreviousItemID = 71
-	if got := readValues(t, newStore(t, path, defaults())); got != want {
+	if got := newStore(t, path, defaults()).Read(); got != want {
 		t.Fatalf("restart=%+v, want %+v", got, want)
 	}
 	data, err := os.ReadFile(path)
@@ -332,10 +319,10 @@ func TestSourcePageLegacyJSONAndRestart(t *testing.T) {
 	if err := store.Update(func(v *settings.Values) { v.PreviousItemID = -1 }); err == nil {
 		t.Fatal("negative previous item ID accepted")
 	}
-	if got := readValues(t, store); got != want {
+	if got := store.Read(); got != want {
 		t.Fatalf("invalid update changed memory: %+v", got)
 	}
-	if got := readValues(t, newStore(t, path, defaults())); got != want {
+	if got := newStore(t, path, defaults()).Read(); got != want {
 		t.Fatalf("invalid update changed disk: %+v", got)
 	}
 }

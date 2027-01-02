@@ -19,11 +19,7 @@ func serveWeb(ctx context.Context, address string, ui *handlers.Server, runner *
 	}
 	autoCtx, cancelAuto := context.WithCancel(ctx)
 	defer cancelAuto()
-	autoDone, err := runner.Start(autoCtx)
-	if err != nil {
-		listener.Close()
-		return err
-	}
+	autoDone := runner.Start(autoCtx)
 	srv := &http.Server{Handler: ui.Handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second,
 		WriteTimeout: 520 * time.Second, MaxHeaderBytes: 16 * 1024, BaseContext: func(net.Listener) context.Context { return ctx }}
 	log.Print("Starting web interface and background animation schedule; keep one controller per account, device and media directory.")

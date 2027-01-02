@@ -110,7 +110,7 @@ func TestUnsupportedItemRemainsCandidateAfterFailure(t *testing.T) {
 		if _, err := adapter.NextAnimation(context.Background()); !errors.Is(err, animation.ErrUnsupportedFormat) {
 			t.Fatalf("expected unsupported format: %v", err)
 		}
-		if got := cursorValues(t, prefs); got.SourcePage != 1 || got.PreviousItemID != item.ID {
+		if got := prefs.Read(); got.SourcePage != 1 || got.PreviousItemID != item.ID {
 			t.Fatalf("failed load did not persist cursor: %+v", got)
 		}
 		// Recreate the adapter to verify only the cursor survives a restart.

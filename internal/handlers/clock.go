@@ -12,13 +12,7 @@ func (s *Server) clockData() clockPageData {
 	for i := 0; i < 16; i++ {
 		d.Styles = append(d.Styles, i)
 	}
-	prefs, err := s.settings.Read()
-	if err == nil {
-		d.Settings = prefs.Clock()
-		d.Available = true
-	} else {
-		d.Error = err.Error()
-	}
+	d.Settings = s.settings.Read().Clock()
 	return d
 }
 
@@ -30,9 +24,7 @@ func (s *Server) applyClockSettings(w http.ResponseWriter, r *http.Request) {
 	d := s.clockData()
 	style, err := strconv.Atoi(r.Form.Get("style"))
 	clock := settings.Clock{Style: style, Color: r.Form.Get("color")}
-	if !d.Available {
-		d.Error = "Clock settings are unavailable."
-	} else if err != nil || clock.Validate() != nil {
+	if err != nil || clock.Validate() != nil {
 		d.Error = "Choose a style from 0 to 15 and an RGB color in #RRGGBB format."
 	} else {
 		applied, err := s.playback.ApplyClock(r.Context(), clock)

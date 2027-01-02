@@ -55,7 +55,7 @@ func New(api API, mediaStore *media.Store, prefs *settings.Store, defaultCategor
 		candidates:      make(chan struct{}, 1),
 		gate:            make(chan struct{}, 1),
 	}
-	if v, err := prefs.Read(); err == nil && v.SourceName != "" {
+	if v := prefs.Read(); v.SourceName != "" {
 		a.catalog.names.Store(catalogKey{v.Source, v.SourceID}, v.SourceName)
 	}
 	for _, c := range api.ListCategories() {
@@ -76,10 +76,7 @@ func (a *Adapter) acquire(ctx context.Context) error {
 // NextAnimation tries online playback unless gallery requests are paused.
 // During outages, offline playback advances a separate in-memory cursor.
 func (a *Adapter) NextAnimation(ctx context.Context) ([]byte, error) {
-	prefs, err := a.settings.Read()
-	if err != nil {
-		return nil, err
-	}
+	prefs := a.settings.Read()
 	k := catalogKey{prefs.Source, prefs.SourceID}
 	if !a.catalog.paused() {
 		data, err := a.nextOnline(ctx)
@@ -91,10 +88,7 @@ func (a *Adapter) NextAnimation(ctx context.Context) ([]byte, error) {
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
-	current, err := a.settings.Read()
-	if err != nil {
-		return nil, err
-	}
+	current := a.settings.Read()
 	if prefs.Source != current.Source || prefs.SourceID != current.SourceID {
 		return nil, errors.New("autoplay source changed during selection")
 	}
@@ -125,10 +119,7 @@ func (a *Adapter) nextCandidate(ctx context.Context) (gallery.Item, error) {
 	case <-ctx.Done():
 		return gallery.Item{}, ctx.Err()
 	}
-	prefs, err := a.settings.Read()
-	if err != nil {
-		return gallery.Item{}, err
-	}
+	prefs := a.settings.Read()
 	return a.findCandidate(ctx, prefs, max(1, prefs.SourcePage), prefs.PreviousItemID)
 }
 

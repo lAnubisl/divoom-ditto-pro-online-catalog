@@ -20,7 +20,7 @@ type settingsObserver struct {
 
 func (r *settingsObserver) Changed(event rotation.Change) {
 	r.event = event
-	r.seen, _ = r.store.Read()
+	r.seen = r.store.Read()
 	r.calls++
 }
 
@@ -71,8 +71,8 @@ func TestSourceChangeResetsPageWithSource(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got, err := reopened.Read(); err != nil || got != want {
-				t.Fatalf("disk=%+v err=%v, want %+v", got, err, want)
+			if got := reopened.Read(); got != want {
+				t.Fatalf("disk=%+v, want %+v", got, want)
 			}
 		})
 	}
@@ -92,10 +92,7 @@ func TestTimingAndClockPreserveSourcePage(t *testing.T) {
 	if observer.event != rotation.ManualTakeover || err != nil || !applied {
 		t.Fatalf("apply clock: applied=%v err=%v", applied, err)
 	}
-	got, err := prefs.Read()
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := prefs.Read()
 	want.Interval, want.Duration, want.StyleID, want.StyleColor, want.Enabled = "2m0s", "2s", 2, "#ABCDEF", false
 	if got != want {
 		t.Fatalf("clock/timing changed unrelated preferences: %+v, want %+v", got, want)
@@ -115,8 +112,8 @@ func TestSourceChangeSaveFailurePreservesSourceAndPage(t *testing.T) {
 	if err := controller.SetSource("album", 9, "new album"); err == nil {
 		t.Fatal("expected save failure")
 	}
-	if got, err := prefs.Read(); err != nil || got != want {
-		t.Fatalf("failed change published: %+v %v", got, err)
+	if got := prefs.Read(); got != want {
+		t.Fatalf("failed change published: %+v", got)
 	}
 	if observer.calls != 0 {
 		t.Fatal("failed save notified runner")

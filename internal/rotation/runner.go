@@ -4,7 +4,6 @@ package rotation
 import (
 	"context"
 	"divoom-gallery-client/internal/settings"
-	"log"
 	"sync"
 	"time"
 )
@@ -57,10 +56,8 @@ func (r *Runner) Changed(change Change) {
 			r.active.rescheduled = true
 		}
 	}
-	if r.active != nil {
-		if prefs, err := r.settings.Read(); err == nil && !prefs.Enabled {
-			r.active.stop(change)
-		}
+	if r.active != nil && !r.settings.Read().Enabled {
+		r.active.stop(change)
 	}
 	r.mu.Unlock()
 	// A single pending wakeup is enough to re-read the latest settings.
@@ -72,23 +69,15 @@ func (r *Runner) Changed(change Change) {
 
 // Start launches the scheduler and returns a channel closed when it exits.
 // The application must call Start once, during startup.
-func (r *Runner) Start(ctx context.Context) (<-chan struct{}, error) {
-	if _, err := r.settings.Read(); err != nil {
-		return nil, err
-	}
+func (r *Runner) Start(ctx context.Context) <-chan struct{} {
 	done := make(chan struct{})
 	go func() { defer close(done); r.run(ctx) }()
-	return done, nil
+	return done
 }
 
 func (r *Runner) run(ctx context.Context) {
 	for ctx.Err() == nil {
-		next, err := r.nextRun()
-		if err != nil {
-			log.Printf("read rotation settings: %v", err)
-			return
-		}
-		switch r.wait(ctx, next) {
+		switch r.wait(ctx, r.nextRun()) {
 		case wakeStopped:
 			return
 		case wakeChanged:

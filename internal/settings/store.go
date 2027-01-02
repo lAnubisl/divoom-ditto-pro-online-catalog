@@ -89,10 +89,10 @@ func validateRequiredFields(data []byte) error {
 
 // Read returns a copy of the in-memory values.
 // Values contains no mutable reference fields.
-func (s *Store) Read() (Values, error) {
+func (s *Store) Read() Values {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.values, nil
+	return s.values
 }
 
 // Update serializes changes with reads and other updates. Validation or save

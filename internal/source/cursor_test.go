@@ -60,22 +60,13 @@ func cursorAdapter(t *testing.T, api API, prefs *settings.Store) *Adapter {
 	return New(api, nil, prefs, 3, t.TempDir())
 }
 
-func cursorValues(t *testing.T, prefs *settings.Store) settings.Values {
-	t.Helper()
-	v, err := prefs.Read()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return v
-}
-
 func wantCandidate(t *testing.T, a *Adapter, id int64, page int) {
 	t.Helper()
 	item, err := a.nextCandidate(context.Background())
 	if err != nil || item.ID != id {
 		t.Fatalf("candidate=%v want=%d err=%v", item, id, err)
 	}
-	v := cursorValues(t, a.settings)
+	v := a.settings.Read()
 	if v.SourcePage != page || v.PreviousItemID != id {
 		t.Fatalf("cursor not persisted: %+v", v)
 	}
@@ -83,7 +74,7 @@ func wantCandidate(t *testing.T, a *Adapter, id int64, page int) {
 
 func TestCandidateResumesCursorAcrossRestartAndWraps(t *testing.T) {
 	prefs, path := cursorStore(t, 3, 31)
-	before := cursorValues(t, prefs)
+	before := prefs.Read()
 	api := &cursorAPI{pages: map[int][]gallery.Item{1: cursorItems(11), 3: cursorItems(31, 32), 4: cursorItems(41)}}
 	a := cursorAdapter(t, api, prefs)
 	wantCandidate(t, a, 32, 3)
@@ -98,7 +89,7 @@ func TestCandidateResumesCursorAcrossRestartAndWraps(t *testing.T) {
 	if !slices.Equal(api.requests, want) {
 		t.Fatalf("pages=%v want=%v", api.requests, want)
 	}
-	after := cursorValues(t, reopened)
+	after := reopened.Read()
 	after.SourcePage, after.PreviousItemID = before.SourcePage, before.PreviousItemID
 	if after != before {
 		t.Fatalf("unrelated settings changed: %+v", after)
@@ -174,7 +165,7 @@ func TestEmptyAndFilteredSourcesResetCursor(t *testing.T) {
 		if _, err := a.nextCandidate(context.Background()); !errors.Is(err, ErrEmptyGallery) {
 			t.Fatalf("expected empty: %v", err)
 		}
-		v := cursorValues(t, prefs)
+		v := prefs.Read()
 		if v.SourcePage != 0 || v.PreviousItemID != 0 {
 			t.Fatalf("cursor not reset: %+v", v)
 		}
@@ -194,7 +185,7 @@ func testCandidateFailure(t *testing.T, failure string) {
 		page = 10000
 	}
 	prefs, path := cursorStore(t, page, 31)
-	before := cursorValues(t, prefs)
+	before := prefs.Read()
 	api := &cursorAPI{pages: map[int][]gallery.Item{page: cursorItems(31, 32)}}
 	a := cursorAdapter(t, api, prefs)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -202,7 +193,7 @@ func testCandidateFailure(t *testing.T, failure string) {
 	configureCandidateFailure(t, failure, api, path, page, cancel)
 	_, err := a.nextCandidate(ctx)
 	assertCandidateFailure(t, failure, err, api)
-	if got := cursorValues(t, prefs); got != before {
+	if got := prefs.Read(); got != before {
 		t.Fatalf("failed request changed cursor: %+v", got)
 	}
 }
@@ -258,7 +249,7 @@ func TestOldSourceCannotOverwriteNewCursor(t *testing.T) {
 		if _, err := a.nextCandidate(context.Background()); err == nil {
 			t.Fatal("accepted old source")
 		}
-		v := cursorValues(t, prefs)
+		v := prefs.Read()
 		if v.Source != "album" || v.SourceID != 7 || v.SourcePage != 9 || v.PreviousItemID != 91 {
 			t.Fatalf("overwrote new source: %+v", v)
 		}

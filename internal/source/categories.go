@@ -15,7 +15,7 @@ func (a *Adapter) ListCategories() ([]gallery.Category, int) {
 		}
 	}
 	include(a.defaultCategory)
-	if saved, err := a.settings.Read(); err == nil && saved.Source == "category" {
+	if saved := a.settings.Read(); saved.Source == "category" {
 		include(int(saved.SourceID))
 	}
 	return categories, a.defaultCategory

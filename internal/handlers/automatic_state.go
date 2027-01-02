@@ -44,10 +44,7 @@ func (s automaticState) CategoryName() string {
 
 // automationState adapts business state to the existing template model.
 func (s *Server) automationState() automaticState {
-	prefs, err := s.settings.Read()
-	if err != nil {
-		return automaticState{Error: err.Error(), CSRF: s.csrf}
-	}
+	prefs := s.settings.Read()
 	runtime := s.runner.State()
 	interval, duration := prefs.Timing()
 	state := automaticState{Enabled: prefs.Enabled, Running: runtime.Running, Error: runtime.Error, CSRF: s.csrf, Interval: interval, Duration: duration}

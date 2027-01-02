@@ -103,10 +103,7 @@ func (c *Controller) Send(ctx context.Context, item gallery.Item) error {
 
 func (c *Controller) RestoreClock(ctx context.Context) error {
 	return c.manual(ctx, func() error {
-		prefs, err := c.settings.Read()
-		if err == nil {
-			err = c.display.ShowClock(ctx, prefs.Clock())
-		}
+		err := c.display.ShowClock(ctx, c.settings.Read().Clock())
 		if err != nil {
 			return &Error{Stage: "clock", Err: err}
 		}

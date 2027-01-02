@@ -50,8 +50,8 @@ func (r *Runner) startCycle(ctx context.Context) *cycle {
 	defer r.mu.Unlock()
 	// Re-read under the notification lock so a manual pause cannot be missed
 	// between choosing a cycle and publishing its cancellation function.
-	prefs, err := r.settings.Read()
-	if err != nil || r.halted || !prefs.Enabled || ctx.Err() != nil || time.Now().Before(r.next) {
+	prefs := r.settings.Read()
+	if r.halted || !prefs.Enabled || ctx.Err() != nil || time.Now().Before(r.next) {
 		return nil
 	}
 	interval, duration := prefs.Timing()
@@ -86,10 +86,7 @@ func (r *Runner) restoreClock(c *cycle) error {
 		c.restoreCancel = nil
 		r.mu.Unlock()
 	}()
-	prefs, err := r.settings.Read()
-	if err == nil {
-		err = r.display.ShowClock(ctx, prefs.Clock())
-	}
+	err := r.display.ShowClock(ctx, r.settings.Read().Clock())
 	r.mu.Lock()
 	takeover := c.takeover
 	r.mu.Unlock()

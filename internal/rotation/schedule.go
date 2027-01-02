@@ -5,17 +5,16 @@ import (
 	"time"
 )
 
-func (r *Runner) nextRun() (time.Time, error) {
-	prefs, err := r.settings.Read()
-	if err != nil || !prefs.Enabled {
-		return time.Time{}, err
+func (r *Runner) nextRun() time.Time {
+	if !r.settings.Read().Enabled {
+		return time.Time{}
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.halted {
-		return time.Time{}, nil
+		return time.Time{}
 	}
-	return r.next, nil
+	return r.next
 }
 
 type wakeReason uint8

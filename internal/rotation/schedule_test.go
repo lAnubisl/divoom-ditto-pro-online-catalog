@@ -82,18 +82,18 @@ func TestRestoreFailureHaltsUntilResume(t *testing.T) {
 	d := &testDisplay{failure: errors.New("upload"), restoreError: errors.New("clock")}
 	r := New(prefs, &testSource{items: []gallery.Item{{ID: 1}}}, d)
 	r.executeCycle(context.Background())
-	v, err := prefs.Read()
-	if err != nil || v.Enabled || r.State().Error == "" {
-		t.Fatalf("failed to stop: %+v, %v", r.State(), err)
+	v := prefs.Read()
+	if v.Enabled || r.State().Error == "" {
+		t.Fatalf("failed to stop: %+v", r.State())
 	}
 	if err := prefs.Update(func(v *settings.Values) { v.Enabled = true }); err != nil {
 		t.Fatal(err)
 	}
-	if next, err := r.nextRun(); err != nil || !next.IsZero() {
+	if next := r.nextRun(); !next.IsZero() {
 		t.Fatal("halted runner scheduled playback")
 	}
 	r.Changed(Reschedule)
-	if next, err := r.nextRun(); err != nil || next.IsZero() || r.State().Error != "" {
+	if next := r.nextRun(); next.IsZero() || r.State().Error != "" {
 		t.Fatal("resume did not clear halt")
 	}
 }

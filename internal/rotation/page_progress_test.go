@@ -5,7 +5,6 @@ import (
 	"divoom-gallery-client/internal/animation"
 	"divoom-gallery-client/internal/gallery"
 	"divoom-gallery-client/internal/media"
-	"divoom-gallery-client/internal/settings"
 	"divoom-gallery-client/internal/source"
 	"errors"
 	"path/filepath"
@@ -20,14 +19,6 @@ func pageItems(ids ...int64) []gallery.Item {
 		items[i] = gallery.Item{ID: id, FileID: "artwork", Type: 1, Size: 1}
 	}
 	return items
-}
-func readProgress(t *testing.T, prefs *settings.Store) settings.Values {
-	t.Helper()
-	v, err := prefs.Read()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return v
 }
 
 type unsupportedAPI struct {
@@ -69,7 +60,7 @@ func TestRealAdapterAdvancesAfterUnsupportedAnimationAndRetriesOnWrap(t *testing
 		if len(api.downloads) != i+1 || api.downloads[i] != id {
 			t.Fatalf("failed iteration did not advance one candidate: %v", api.downloads)
 		}
-		progress := readProgress(t, prefs)
+		progress := prefs.Read()
 		if progress.SourcePage != 1 || progress.PreviousItemID != id {
 			t.Fatalf("failed candidate cursor was not retained: %+v", progress)
 		}
