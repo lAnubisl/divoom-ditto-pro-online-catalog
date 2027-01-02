@@ -12,7 +12,7 @@ func (s *Server) albumsPage(w http.ResponseWriter, r *http.Request) {
 	data := pageData{CSRF: s.csrf, Automatic: s.automationState()}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
-	albums, err := s.galleryAPI.ListAlbums(ctx)
+	albums, err := s.source.ListAlbums(ctx)
 	if err != nil {
 		log.Printf("albums: %v", err)
 		data.Error = "Could not load albums. Check account access and reload the page."
@@ -46,8 +46,8 @@ func (s *Server) albumAnimations(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
 	data := pageData{Album: id, Page: page, Next: page + 1, Previous: page - 1, CSRF: s.csrf}
-	result, err := s.galleryAPI.FetchAlbumPage(ctx, id, page)
-	data.More = result.HasMore()
+	result, more, err := s.source.Browse(ctx, "album", id, page)
+	data.More = more
 	if err == nil {
 		data.Entries = result.Items
 	}

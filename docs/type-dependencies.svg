@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1040" viewBox="0 0 1200 1040" lang="en">
+<title>Divoom Gallery type dependencies</title>
+<rect width="1200" height="1040" fill="#f7f9fc"/>
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#172f4a}.id{font-family:Consolas,monospace;font-size:18px;font-weight:bold}.small{font-size:15px;fill:#475c73}.tag{font-family:Consolas,monospace;font-size:15px;font-weight:bold;fill:#6040a3;stroke:#f7f9fc;stroke-width:6;paint-order:stroke}</style>
+<marker id="a0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#45668b"/></marker>
+<marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#7750b0"/></marker>
+<text x="40" y="46" style="font-size:28px;font-weight:700">Divoom Gallery · Type dependencies</text>
+<path d="M610 40h48" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M610 40h48" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<text x="672" y="45" text-anchor="start" class="small">Direct dependency</text>
+<path d="M866 40h48" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M866 40h48" fill="none" stroke="#7750b0" stroke-width="2.3" stroke-dasharray="7 5" marker-end="url(#a1)"/>
+<text x="928" y="45" text-anchor="start" class="small">Via a Go interface</text>
+<text x="40" y="76" text-anchor="start" class="small">Arrows point to dependencies. Each dashed arrow names the Go interface used to access the concrete type.</text>
+<path d="M466 139H70V559H165" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M466 139H70V559H165" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M500 175L300 233" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M500 175L300 233" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M700 175L900 233" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M700 175L900 233" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M600 175V358" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M600 175V358" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M434 287L466 371" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M434 287L466 371" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M766 287L734 371" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M766 287L734 371" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M434 534L532 430" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M434 534L532 430" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M434 257H766" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M434 257H766" fill="none" stroke="#7750b0" stroke-width="2.3" stroke-dasharray="7 5" marker-end="url(#a1)"/>
+<path d="M265 305V523" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M265 305V523" fill="none" stroke="#7750b0" stroke-width="2.3" stroke-dasharray="7 5" marker-end="url(#a1)"/>
+<path d="M935 305V523" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M935 305V523" fill="none" stroke="#7750b0" stroke-width="2.3" stroke-dasharray="7 5" marker-end="url(#a1)"/>
+<path d="M372 305L400 428L819 523" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M372 305L400 428L819 523" fill="none" stroke="#7750b0" stroke-width="2.3" stroke-dasharray="7 5" marker-end="url(#a1)"/>
+<path d="M828 305L800 428L381 523" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M828 305L800 428L381 523" fill="none" stroke="#7750b0" stroke-width="2.3" stroke-dasharray="7 5" marker-end="url(#a1)"/>
+<text x="600" y="244" text-anchor="middle" class="tag">playback.Runner</text>
+<text x="256" y="364" text-anchor="middle" class="tag">playback.Source</text>
+<text x="946" y="364" text-anchor="middle" class="tag">rotation.Display</text>
+<text x="782" y="453" text-anchor="middle" class="tag">rotation.Source</text>
+<text x="418" y="453" text-anchor="middle" class="tag">playback.Display</text>
+<path d="M210 595L165 697" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M210 595L165 697" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M338 595L445 697" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M338 595L445 697" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M434 559H680V697" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M434 559H680V697" fill="none" stroke="#7750b0" stroke-width="2.3" stroke-dasharray="7 5" marker-end="url(#a1)"/>
+<text x="574" y="548" text-anchor="middle" class="tag">source.API</text>
+<path d="M165 769V861" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M165 769V861" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M405 595L561 683V815H445V861" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M405 595L561 683V815H445V861" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M680 769V861" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M680 769V861" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M900 595V813H770V861" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M900 595V813H770V861" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M815 878H896" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M815 878H896" fill="none" stroke="#7750b0" stroke-width="2.3" stroke-dasharray="7 5" marker-end="url(#a1)"/>
+<path d="M896 919H815" fill="none" stroke="#f7f9fc" stroke-width="7"/><path d="M896 919H815" fill="none" stroke="#45668b" stroke-width="2.3"  marker-end="url(#a0)"/>
+<text x="999" y="847" text-anchor="middle" class="tag">httpx.Metrics</text>
+<rect x="466" y="103" width="268" height="72" rx="12" fill="#e5efff" stroke="#7197cd" stroke-width="1.5"/>
+<text x="600" y="135" text-anchor="middle" class="id">handlers.Server</text>
+<text x="600" y="159" text-anchor="middle" class="small">HTTP routes, pages and commands</text>
+<rect x="166" y="233" width="268" height="72" rx="12" fill="#e5efff" stroke="#7197cd" stroke-width="1.5"/>
+<text x="300" y="265" text-anchor="middle" class="id">playback.Controller</text>
+<text x="300" y="289" text-anchor="middle" class="small">Manual playback</text>
+<rect x="766" y="233" width="268" height="72" rx="12" fill="#e5efff" stroke="#7197cd" stroke-width="1.5"/>
+<text x="900" y="265" text-anchor="middle" class="id">rotation.Runner</text>
+<text x="900" y="289" text-anchor="middle" class="small">Autoplay scheduling</text>
+<rect x="466" y="358" width="268" height="72" rx="12" fill="#fff1d9" stroke="#d7a455" stroke-width="1.5"/>
+<text x="600" y="390" text-anchor="middle" class="id">settings.Store</text>
+<text x="600" y="414" text-anchor="middle" class="small">Settings and playback position</text>
+<rect x="166" y="523" width="268" height="72" rx="12" fill="#dbf4ee" stroke="#48a690" stroke-width="1.5"/>
+<text x="300" y="555" text-anchor="middle" class="id">source.Adapter</text>
+<text x="300" y="579" text-anchor="middle" class="small">Catalog, GIFs and autoplay</text>
+<rect x="766" y="523" width="268" height="72" rx="12" fill="#dbf4ee" stroke="#48a690" stroke-width="1.5"/>
+<text x="900" y="555" text-anchor="middle" class="id">device.Client</text>
+<text x="900" y="579" text-anchor="middle" class="small">Device control and shared lock</text>
+<rect x="31" y="697" width="268" height="72" rx="12" fill="#fff1d9" stroke="#d7a455" stroke-width="1.5"/>
+<text x="165" y="729" text-anchor="middle" class="id">source.catalogStore</text>
+<text x="165" y="753" text-anchor="middle" class="small">Catalog pages and API status</text>
+<rect x="334" y="697" width="222" height="72" rx="12" fill="#fff1d9" stroke="#d7a455" stroke-width="1.5"/>
+<text x="445" y="729" text-anchor="middle" class="id">media.Store</text>
+<text x="445" y="753" text-anchor="middle" class="small">Local GIF files</text>
+<rect x="567" y="697" width="256" height="72" rx="12" fill="#dbf4ee" stroke="#48a690" stroke-width="1.5"/>
+<text x="695" y="729" text-anchor="middle" class="id">gallery.Client</text>
+<text x="695" y="753" text-anchor="middle" class="small">Gallery API and file downloads</text>
+<rect x="31" y="861" width="268" height="72" rx="12" fill="#fff1d9" stroke="#d7a455" stroke-width="1.5"/>
+<text x="165" y="893" text-anchor="middle" class="id">source.catalogEntry</text>
+<text x="165" y="917" text-anchor="middle" class="small">Name and pages of artwork IDs</text>
+<rect x="334" y="861" width="222" height="72" rx="12" fill="#eef0f6" stroke="#98a5b8" stroke-width="1.5"/>
+<text x="445" y="893" text-anchor="middle" class="id">animation.Decode</text>
+<text x="445" y="917" text-anchor="middle" class="small">GIF decoding function</text>
+<rect x="575" y="861" width="240" height="72" rx="12" fill="#eef0f6" stroke="#98a5b8" stroke-width="1.5"/>
+<text x="695" y="893" text-anchor="middle" class="id">httpx.Client</text>
+<text x="695" y="917" text-anchor="middle" class="small">HTTP requests and timing</text>
+<rect x="896" y="861" width="268" height="72" rx="12" fill="#eef0f6" stroke="#98a5b8" stroke-width="1.5"/>
+<text x="1030" y="893" text-anchor="middle" class="id">metrics.Client</text>
+<text x="1030" y="917" text-anchor="middle" class="small">Optional metrics reporting</text>
+<path d="M40 957H1160" stroke="#cbd5e1"/>
+<text x="40" y="983" text-anchor="start" class="small">cmd/server/main.go creates shared instances of source.Adapter, rotation.Runner, device.Client and settings.Store.</text>
+<text x="40" y="1008" text-anchor="start" class="small">Gallery, device and metrics clients use separate httpx.Client instances. The metrics client disables telemetry for its own requests.</text>
+</svg>

@@ -79,13 +79,13 @@ func run() error {
 		requestMetrics = client
 	}
 	api := gallery.New(gallery.Options{Email: account.Email, Password: account.Password, Metrics: requestMetrics})
-	animationSource := source.New(api, mediaStore, prefs)
+	animationSource := source.New(api, mediaStore, prefs, int(defaults.SourceID), filepath.Join(dataDir, "catalog"))
 	deviceDisplay := device.New(d, requestMetrics)
 	if err := deviceDisplay.Health(ctx); err != nil {
 		return fmt.Errorf("device API health: %w", err)
 	}
 	runner := rotation.New(prefs, animationSource, deviceDisplay)
 	commands := playback.New(prefs, runner, animationSource, deviceDisplay)
-	ui := handlers.New(animationSource, api, commands, prefs, runner, int(defaults.SourceID), password)
+	ui := handlers.New(animationSource, commands, prefs, runner, password)
 	return serveWeb(ctx, listen, ui, runner)
 }

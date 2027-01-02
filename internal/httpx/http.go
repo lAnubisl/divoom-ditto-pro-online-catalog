@@ -11,6 +11,8 @@ import (
 	"time"
 )
 
+var ErrUnavailable = errors.New("HTTP network error or timeout")
+
 // Options configures transport and telemetry once for an upstream service.
 type Options struct {
 	BaseURL string
@@ -98,11 +100,14 @@ func (c *Client) Fetch(ctx context.Context, request Request) (data []byte, err e
 			return nil, ctx.Err()
 		}
 		// net/http errors contain URLs; never log them or remote response bodies.
-		return nil, errors.New("HTTP network error or timeout")
+		return nil, ErrUnavailable
 	}
 	defer resp.Body.Close()
 	statusCode = resp.StatusCode
 	if !c.options.AcceptStatus(resp.StatusCode) {
+		if resp.StatusCode >= 500 || resp.StatusCode == 429 {
+			return nil, fmt.Errorf("HTTP status %d: %w", resp.StatusCode, ErrUnavailable)
+		}
 		return nil, fmt.Errorf("HTTP status %d", resp.StatusCode)
 	}
 	data, err = io.ReadAll(io.LimitReader(resp.Body, request.Limit+1))

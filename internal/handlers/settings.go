@@ -18,11 +18,12 @@ func (s *Server) automationWidget(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) {
-	data := pageData{Categories: s.categories, CSRF: s.csrf, Automatic: s.automationState()}
+	categories, _ := s.source.ListCategories()
+	data := pageData{Categories: categories, CSRF: s.csrf}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
 	var err error
-	data.Albums, err = s.galleryAPI.ListAlbums(ctx)
+	data.Albums, err = s.source.ListAlbums(ctx)
 	if err != nil {
 		data.Error = "Could not load albums. Reload the page and try again."
 	}
@@ -43,13 +44,7 @@ func (s *Server) pauseAutoplay(w http.ResponseWriter, r *http.Request) {
 }
 func (s *Server) setAutoplayCategory(w http.ResponseWriter, r *http.Request) {
 	category, err := strconv.Atoi(r.Form.Get("category"))
-	valid := false
-	for _, c := range s.categories {
-		if c.ID == category {
-			valid = true
-		}
-	}
-	if err != nil || !valid {
+	if err != nil || !s.source.HasCategory(category) {
 		http.Error(w, "Invalid category", 400)
 		return
 	}
@@ -102,7 +97,7 @@ func (s *Server) setAutoplayAlbum(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
-	albums, err := s.galleryAPI.ListAlbums(ctx)
+	albums, err := s.source.ListAlbums(ctx)
 	if err != nil {
 		s.status(w, "Could not validate the selected album.")
 		return

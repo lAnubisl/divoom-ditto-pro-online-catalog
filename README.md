@@ -94,8 +94,26 @@ next item. Failed items can be attempted again after the cursor wraps.
 A source change through the web UI resets both cursor fields together with the
 category or album ID; timing and clock changes preserve them. A pass is limited
 to 10,000 pages. Page errors and limit failures preserve the last saved cursor.
-There is no list cache or separate head check. New items inserted before the
+New items inserted before the
 cursor may be missed until rotation reaches the end and starts over.
+
+## Local gallery cache
+
+Browsing and autoplay share compact files under `DATA_DIR/catalog/categories/<id>.json`
+and `DATA_DIR/catalog/albums/<id>.json`. Each contains a name and ordered pages
+of compatible GIF IDs, e.g. `{"name":"Christmas","pages":[[42,51],null,[]]}`.
+A null page has never been fetched. An empty array records a fetched page with
+no compatible items. Only changed pages trigger atomic file replacement.
+Concurrent tabs keep their own selection and do not move the autoplay cursor.
+
+On network failure, HTTP 429 or 5xx, the next request can retry after 5, 10,
+20 and then 30 minutes. During the outage, browsing and autoplay use local GIFs
+from the selected source. Autoplay skips missing or invalid GIFs and uses a
+separate in-memory position. With no playable entries it waits for another cycle.
+Online selection still saves its position before attempting a download.
+
+Each source needs at least one successful online page fetch to
+establish membership for offline autoplay.
 
 ## Metrics
 

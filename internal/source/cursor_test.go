@@ -57,7 +57,7 @@ func cursorStore(t *testing.T, page int, previous int64) (*settings.Store, strin
 
 func cursorAdapter(t *testing.T, api API, prefs *settings.Store) *Adapter {
 	t.Helper()
-	return New(api, nil, prefs)
+	return New(api, nil, prefs, 3, t.TempDir())
 }
 
 func cursorValues(t *testing.T, prefs *settings.Store) settings.Values {
@@ -91,7 +91,7 @@ func TestCandidateResumesCursorAcrossRestartAndWraps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a = New(api, nil, reopened)
+	a = New(api, nil, reopened, 3, t.TempDir())
 	wantCandidate(t, a, 41, 4)
 	wantCandidate(t, a, 11, 1)
 	want := []pageRequest{{"category", 3, 3}, {"category", 3, 3}, {"category", 3, 4}, {"category", 3, 5}, {"category", 3, 1}}
@@ -267,3 +267,6 @@ func TestOldSourceCannotOverwriteNewCursor(t *testing.T) {
 		}
 	}
 }
+
+func (*cursorAPI) ListAlbums(context.Context) ([]gallery.Album, error) { return nil, nil }
+func (*cursorAPI) ListCategories() []gallery.Category                  { return nil }

@@ -9,11 +9,7 @@ import (
 )
 
 func (s *Server) categoriesPage(w http.ResponseWriter, r *http.Request) {
-	categories := s.categoryList()
-	category := s.category
-	if !s.hasCategory(category) {
-		category = categories[0].ID
-	}
+	categories, category := s.source.ListCategories()
 	s.render(w, "categories", pageData{Categories: categories, Category: category, CSRF: s.csrf, Automatic: s.automationState()})
 }
 func (s *Server) categoryAnimations(w http.ResponseWriter, r *http.Request) {
@@ -22,7 +18,7 @@ func (s *Server) categoryAnimations(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid category", 400)
 		return
 	}
-	valid := s.hasCategory(category)
+	valid := s.source.HasCategory(category)
 	page := 1
 	if value := r.URL.Query().Get("page"); value != "" {
 		page, err = strconv.Atoi(value)
@@ -33,8 +29,8 @@ func (s *Server) categoryAnimations(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
-	result, err := s.galleryAPI.FetchCategoryPage(ctx, category, page)
-	data := pageData{Category: category, Page: page, Next: page + 1, Previous: page - 1, More: result.HasMore(), CSRF: s.csrf}
+	result, more, err := s.source.Browse(ctx, "category", int64(category), page)
+	data := pageData{Category: category, Page: page, Next: page + 1, Previous: page - 1, More: more, CSRF: s.csrf}
 	if err == nil {
 		data.Entries = result.Items
 	}

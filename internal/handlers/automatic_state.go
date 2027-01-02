@@ -56,11 +56,7 @@ func (s *Server) automationState() automaticState {
 		state.Name = prefs.SourceName
 	} else {
 		state.Category = int(prefs.SourceID)
-		for _, c := range s.categories {
-			if c.ID == state.Category {
-				state.Name = c.Name
-			}
-		}
+		state.Name = s.source.CategoryName(state.Category)
 	}
 	return state
 }

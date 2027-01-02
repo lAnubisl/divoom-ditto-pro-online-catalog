@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"divoom-gallery-client/internal/gallery"
 	"divoom-gallery-client/internal/playback"
 	"divoom-gallery-client/internal/rotation"
 	"divoom-gallery-client/internal/settings"
@@ -24,7 +23,6 @@ import (
 
 // Server handles HTTP routing, authentication and template rendering.
 type Server struct {
-	galleryAPI    *gallery.Client
 	source        *source.Adapter
 	playback      *playback.Controller
 	templates     *template.Template
@@ -35,25 +33,16 @@ type Server struct {
 	loginMu       sync.Mutex
 	loginFailures int
 	loginRetryAt  time.Time
-	category      int
-	settings      *settings.Store
-	runner        *rotation.Runner
-	categories    []gallery.Category
+
+	settings *settings.Store
+	runner   *rotation.Runner
 }
 
-func New(g *source.Adapter, galleryAPI *gallery.Client, commands *playback.Controller, prefs *settings.Store, runner *rotation.Runner, category int, password string) *Server {
-	s := &Server{source: g, galleryAPI: galleryAPI, playback: commands, settings: prefs, runner: runner, category: category,
+func New(g *source.Adapter, commands *playback.Controller, prefs *settings.Store, runner *rotation.Runner, password string) *Server {
+	s := &Server{source: g, playback: commands, settings: prefs, runner: runner,
 		passwordHash: sha256.Sum256([]byte(password)), passwordSet: password != "",
 		token: secret(), csrf: secret(), itemKey: secret()}
 	s.templates = template.Must(template.New("pages").Funcs(template.FuncMap{"itemToken": s.itemToken}).ParseFS(web.Assets, "templates/*.html"))
-	s.categories = galleryAPI.ListCategories()
-	if !s.hasCategory(category) {
-		s.categories = append(s.categories, gallery.Category{ID: category, Name: strconv.Itoa(category)})
-	}
-	// Include a saved numeric source without changing the browsing default.
-	if saved, err := prefs.Read(); err == nil && saved.Source == "category" && !s.hasCategory(int(saved.SourceID)) {
-		s.categories = append(s.categories, gallery.Category{ID: int(saved.SourceID), Name: strconv.FormatInt(saved.SourceID, 10)})
-	}
 	return s
 }
 func secret() string {

@@ -57,7 +57,7 @@ func TestRealAdapterAdvancesAfterUnsupportedAnimationAndRetriesOnWrap(t *testing
 		t.Fatal(err)
 	}
 	api := &unsupportedAPI{}
-	adapter := source.New(api, cache, prefs)
+	adapter := source.New(api, cache, prefs, 3, t.TempDir())
 	display := &testDisplay{}
 	runner := New(prefs, adapter, display)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -77,9 +77,12 @@ func TestRealAdapterAdvancesAfterUnsupportedAnimationAndRetriesOnWrap(t *testing
 			t.Fatalf("failed load retained lock or uploaded artwork: %+v", display)
 		}
 		// Recreate the adapter; failures do not exclude the item on a later wrap.
-		runner = New(prefs, source.New(api, cache, prefs), display)
+		runner = New(prefs, source.New(api, cache, prefs, 3, t.TempDir()), display)
 	}
 	if !slices.Equal(api.pages, []int{1, 1, 1, 2, 1}) {
 		t.Fatalf("unexpected pages: %v", api.pages)
 	}
 }
+
+func (*unsupportedAPI) ListAlbums(context.Context) ([]gallery.Album, error) { return nil, nil }
+func (*unsupportedAPI) ListCategories() []gallery.Category                  { return nil }

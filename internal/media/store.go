@@ -22,6 +22,11 @@ func New(dir string) (*Store, error) {
 	return &Store{dir: dir}, nil
 }
 func (s *Store) path(id int64) string { return filepath.Join(s.dir, strconv.FormatInt(id, 10)+".gif") }
+func (s *Store) Exists(id int64) bool {
+	info, err := os.Stat(s.path(id))
+	return err == nil && info.Mode().IsRegular()
+}
+
 func (s *Store) Load(ctx context.Context, id int64) ([]byte, bool) {
 	if ctx.Err() != nil || id <= 0 {
 		return nil, false

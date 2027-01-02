@@ -5,13 +5,17 @@ import (
 	"context"
 	"divoom-gallery-client/internal/animation"
 	"divoom-gallery-client/internal/gallery"
+	"divoom-gallery-client/internal/httpx"
 	"divoom-gallery-client/internal/media"
 	"divoom-gallery-client/internal/settings"
 	"errors"
 	"fmt"
+	"sync"
 )
 
 type API interface {
+	ListCategories() []gallery.Category
+	ListAlbums(context.Context) ([]gallery.Album, error)
 	FetchCategoryPage(context.Context, int, int) (gallery.Page, error)
 	FetchAlbumPage(context.Context, int64, int) (gallery.Page, error)
 	FetchItem(context.Context, gallery.Item) ([]byte, error)
@@ -20,12 +24,17 @@ type API interface {
 var ErrEmptyGallery = errors.New("gallery has no selectable items")
 
 type Adapter struct {
-	settings   *settings.Store
-	candidates chan struct{}
-	api        API
-	media      *media.Store
-	gate       chan struct{}
-	lastPage   *cachedPage
+	defaultCategory           int
+	settings                  *settings.Store
+	candidates                chan struct{}
+	api                       API
+	media                     *media.Store
+	gate                      chan struct{}
+	lastPage                  *cachedPage // autoplay only; guarded by candidates
+	catalog                   catalogStore
+	offlineMu                 sync.Mutex
+	offlineKey                catalogKey
+	offlinePage, offlineIndex int
 }
 
 type cachedPage struct {
@@ -35,8 +44,24 @@ type cachedPage struct {
 	result   gallery.Page
 }
 
-func New(api API, media *media.Store, prefs *settings.Store) *Adapter {
-	return &Adapter{settings: prefs, candidates: make(chan struct{}, 1), api: api, media: media, gate: make(chan struct{}, 1)}
+// New creates a gallery adapter with a persistent catalog for offline playback.
+func New(api API, mediaStore *media.Store, prefs *settings.Store, defaultCategory int, catalogDir string) *Adapter {
+	a := &Adapter{
+		api:             api,
+		media:           mediaStore,
+		settings:        prefs,
+		defaultCategory: defaultCategory,
+		catalog:         catalogStore{dir: catalogDir},
+		candidates:      make(chan struct{}, 1),
+		gate:            make(chan struct{}, 1),
+	}
+	if v, err := prefs.Read(); err == nil && v.SourceName != "" {
+		a.catalog.names.Store(catalogKey{v.Source, v.SourceID}, v.SourceName)
+	}
+	for _, c := range api.ListCategories() {
+		a.catalog.names.Store(catalogKey{"category", int64(c.ID)}, c.Name)
+	}
+	return a
 }
 
 func (a *Adapter) acquire(ctx context.Context) error {
@@ -48,10 +73,36 @@ func (a *Adapter) acquire(ctx context.Context) error {
 	}
 }
 
-// NextAnimation advances the persisted cursor and loads that item's animation.
-// A selection or loading failure ends the request; the next call continues
-// after the attempted item instead of retrying it immediately.
+// NextAnimation tries online playback unless gallery requests are paused.
+// During outages, offline playback advances a separate in-memory cursor.
 func (a *Adapter) NextAnimation(ctx context.Context) ([]byte, error) {
+	prefs, err := a.settings.Read()
+	if err != nil {
+		return nil, err
+	}
+	k := catalogKey{prefs.Source, prefs.SourceID}
+	if !a.catalog.paused() {
+		data, err := a.nextOnline(ctx)
+		if !errors.Is(err, httpx.ErrUnavailable) {
+			return data, err
+		}
+		a.catalog.observe(err)
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	current, err := a.settings.Read()
+	if err != nil {
+		return nil, err
+	}
+	if prefs.Source != current.Source || prefs.SourceID != current.SourceID {
+		return nil, errors.New("autoplay source changed during selection")
+	}
+	return a.nextOffline(ctx, k)
+}
+
+// nextOnline persists the cursor before loading the artwork.
+func (a *Adapter) nextOnline(ctx context.Context) ([]byte, error) {
 	item, err := a.nextCandidate(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("select animation: %w", err)
@@ -167,7 +218,7 @@ func (a *Adapter) fetchPage(ctx context.Context, kind string, sourceID int64, pa
 	if cached := a.lastPage; cached != nil && cached.kind == kind && cached.sourceID == sourceID && cached.page == page {
 		return cached.result, nil
 	}
-	result, err := a.fetchRemotePage(ctx, kind, sourceID, page)
+	result, err := a.fetchAndCachePage(ctx, catalogKey{kind, sourceID}, page)
 	if err == nil {
 		a.lastPage = &cachedPage{kind: kind, sourceID: sourceID, page: page, result: result}
 	}

@@ -53,7 +53,8 @@ func (a *testAPI) FetchItem(context.Context, gallery.Item) ([]byte, error) {
 
 func TestFetchPageCachesOnlyLastParameterCombination(t *testing.T) {
 	api := &testAPI{items: cursorItems(42)}
-	adapter := New(api, nil, nil)
+	prefs, _ := cursorStore(t, 1, 0)
+	adapter := New(api, nil, prefs, 3, t.TempDir())
 	requests := []pageRequest{
 		{"category", 3, 1},
 		{"album", 3, 1},
@@ -83,7 +84,8 @@ func TestFetchPageCachesOnlyLastParameterCombination(t *testing.T) {
 
 func TestFetchPageRetriesErrors(t *testing.T) {
 	api := &testAPI{pageError: errors.New("network timeout")}
-	adapter := New(api, nil, nil)
+	prefs, _ := cursorStore(t, 1, 0)
+	adapter := New(api, nil, prefs, 3, t.TempDir())
 	if _, err := adapter.fetchPage(context.Background(), "category", 3, 1); !errors.Is(err, api.pageError) {
 		t.Fatalf("expected page error: %v", err)
 	}
@@ -103,7 +105,7 @@ func TestUnsupportedItemRemainsCandidateAfterFailure(t *testing.T) {
 	prefs, _ := cursorStore(t, 1, 0)
 	item := gallery.Item{ID: 42, FileID: "artwork", Type: 1, Size: 1}
 	api := &testAPI{items: []gallery.Item{item}, raw: []byte{99}}
-	adapter := New(api, cache, prefs)
+	adapter := New(api, cache, prefs, 3, t.TempDir())
 	for attempt := 0; attempt < 2; attempt++ {
 		if _, err := adapter.NextAnimation(context.Background()); !errors.Is(err, animation.ErrUnsupportedFormat) {
 			t.Fatalf("expected unsupported format: %v", err)
@@ -112,7 +114,7 @@ func TestUnsupportedItemRemainsCandidateAfterFailure(t *testing.T) {
 			t.Fatalf("failed load did not persist cursor: %+v", got)
 		}
 		// Recreate the adapter to verify only the cursor survives a restart.
-		adapter = New(api, cache, prefs)
+		adapter = New(api, cache, prefs, 3, t.TempDir())
 	}
 	if api.downloads != 2 {
 		t.Fatalf("unsupported artwork was not retried on wrap: downloads=%d", api.downloads)
@@ -139,7 +141,7 @@ func TestNextAnimationSelectionFailureDoesNotDownload(t *testing.T) {
 				want = context.Canceled
 				cancel()
 			}
-			adapter := New(api, cache, prefs)
+			adapter := New(api, cache, prefs, 3, t.TempDir())
 			if data, err := adapter.NextAnimation(ctx); !errors.Is(err, want) || len(data) != 0 {
 				t.Fatalf("unexpected result: bytes=%d err=%v", len(data), err)
 			}
@@ -167,7 +169,8 @@ func TestFailedArtworkIsRetriedOnLaterRequest(t *testing.T) {
 				t.Fatal(err)
 			}
 			api := &testAPI{raw: tc.raw, err: tc.err}
-			adapter := New(api, cache, nil)
+			prefs, _ := cursorStore(t, 1, 0)
+			adapter := New(api, cache, prefs, 3, t.TempDir())
 			item := gallery.Item{ID: 42}
 			for i := 0; i < 2; i++ {
 				if _, err := adapter.Animation(context.Background(), item); err == nil {
@@ -197,7 +200,7 @@ func TestSupportedArtworkIsDownloadedOnce(t *testing.T) {
 	item := gallery.Item{ID: 42, FileID: "artwork", Type: 1, Size: 1}
 	api := &testAPI{raw: raw, items: []gallery.Item{item}}
 	prefs, _ := cursorStore(t, 1, 0)
-	adapter := New(api, cache, prefs)
+	adapter := New(api, cache, prefs, 3, t.TempDir())
 	for i := 0; i < 2; i++ {
 		if data, err := adapter.NextAnimation(context.Background()); err != nil || len(data) == 0 {
 			t.Fatalf("next animation: bytes=%d err=%v", len(data), err)
@@ -210,3 +213,6 @@ func TestSupportedArtworkIsDownloadedOnce(t *testing.T) {
 		t.Fatal("supported artwork must use the existing disk cache")
 	}
 }
+
+func (*testAPI) ListAlbums(context.Context) ([]gallery.Album, error) { return nil, nil }
+func (*testAPI) ListCategories() []gallery.Category                  { return nil }

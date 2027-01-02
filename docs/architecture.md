@@ -22,6 +22,17 @@ Responses are implicit in the component diagrams. The sequence diagram uses
 matching blue participants and amber notes, with solid request arrows and dashed
 response arrows.
 
+## Go type dependencies
+
+[Open the full-size diagram](type-dependencies.svg) - [Startup wiring](../cmd/server/main.go)
+
+![Go type dependencies](type-dependencies.svg)
+
+Solid arrows point to concrete dependencies. Dashed arrows point to the
+implementation supplied at startup and name the consumer's interface.
+The diagram focuses on collaborating types and omits request and response
+models, configuration values, and standard library types.
+
 ## System overview
 
 ```mermaid
@@ -83,6 +94,7 @@ flowchart TB
 
     subgraph storage["Shared state and local persistence"]
         settings[("internal/settings<br/>settings.json")]:::storage
+        catalog[("source.catalogStore<br/>catalog/")]:::storage
         media[("internal/media<br/>media/ID.gif")]:::storage
     end
 
@@ -96,8 +108,7 @@ flowchart TB
     boot -.->|"Constructs dependencies and starts HTTP server + runner"| handlers
     boot -.-> runner
     handlers -->|"Render and serve"| assets
-    handlers -->|"Browse metadata"| gallery
-    handlers -->|"GIF previews"| source
+    handlers -->|"Categories, albums, pages and GIF previews"| source
     handlers -->|"Send, clock, autoplay changes"| playback
     handlers -->|"Read preferences"| settings
     handlers -->|"Read live status"| runner
@@ -109,7 +120,8 @@ flowchart TB
     runner ==>|"Lock, send, wait, restore clock"| device
     runner -->|"NextAnimation"| source
     source -->|"Read source; persist page and previous item ID"| settings
-    source -->|"Fetch pages and original artwork"| gallery
+    source -->|"Lists, pages and original artwork via source.API"| gallery
+    source -->|"Read and save page membership"| catalog
     source -->|"Read/write converted GIFs"| media
     source -->|"Convert cache misses"| decoder
     gallery -->|"Gallery HTTP requests"| httpx
@@ -139,7 +151,9 @@ requests the next candidate without maintaining a separate playback record.
 ### Browse and preview
 
 1. A signed-in browser requests category or album metadata through the handlers
-   and gallery client. Listing metadata does not download artwork for decoding.
+   and source adapter. The adapter supplies the category list and browsing default,
+   and loads albums and pages through the gallery API with local fallback during
+   outages. Listing metadata does not download artwork for decoding.
 2. A preview request calls the source adapter. A valid cached GIF is returned
    immediately.
 3. On a cache miss, the gallery client downloads the original artwork, the decoder
@@ -198,6 +212,7 @@ it does not verify the physical display's rendered output.
 | Location | Owner | Contents |
 | --- | --- | --- |
 | `DATA_DIR/settings.json` | `internal/settings` | Autoplay source, page and previous item ID, timing, enabled state, clock appearance |
+| `DATA_DIR/catalog/{categories,albums}/<ID>.json` | [source.catalogStore](../internal/source/catalog.go) | Source names and ordered pages of artwork IDs for offline use |
 | `DATA_DIR/media/<ID>.gif` | `internal/media`, populated by source adapter | Converted GIFs retained without automatic eviction |
 
 The default data directory is `var/lib/divoom_gallery_web/`, relative to the
