@@ -62,7 +62,7 @@ func cursorAdapter(t *testing.T, api API, prefs *settings.Store) *Adapter {
 
 func wantCandidate(t *testing.T, a *Adapter, id int64, page int) {
 	t.Helper()
-	item, err := a.nextCandidate(context.Background())
+	item, err := a.online.next(context.Background(), a.fetchAndCachePage)
 	if err != nil || item.ID != id {
 		t.Fatalf("candidate=%v want=%d err=%v", item, id, err)
 	}
@@ -162,7 +162,7 @@ func TestEmptyAndFilteredSourcesResetCursor(t *testing.T) {
 			api.pages[1], api.pages[3] = cursorItems(11), cursorItems(31)
 			api.pages[1][0].Size, api.pages[3][0].Size = 2, 2
 		}
-		if _, err := a.nextCandidate(context.Background()); !errors.Is(err, ErrEmptyGallery) {
+		if _, err := a.online.next(context.Background(), a.fetchAndCachePage); !errors.Is(err, ErrEmptyGallery) {
 			t.Fatalf("expected empty: %v", err)
 		}
 		v := prefs.Read()
@@ -191,7 +191,7 @@ func testCandidateFailure(t *testing.T, failure string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	configureCandidateFailure(t, failure, api, path, page, cancel)
-	_, err := a.nextCandidate(ctx)
+	_, err := a.online.next(ctx, a.fetchAndCachePage)
 	assertCandidateFailure(t, failure, err, api)
 	if got := prefs.Read(); got != before {
 		t.Fatalf("failed request changed cursor: %+v", got)
@@ -246,7 +246,7 @@ func TestOldSourceCannotOverwriteNewCursor(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := a.nextCandidate(context.Background()); err == nil {
+		if _, err := a.online.next(context.Background(), a.fetchAndCachePage); err == nil {
 			t.Fatal("accepted old source")
 		}
 		v := prefs.Read()
@@ -261,3 +261,20 @@ func TestOldSourceCannotOverwriteNewCursor(t *testing.T) {
 
 func (*cursorAPI) ListAlbums(context.Context) ([]gallery.Album, error) { return nil, nil }
 func (*cursorAPI) ListCategories() []gallery.Category                  { return nil }
+
+func TestEmptyAlbumRefreshesOnNextSelection(t *testing.T) {
+	prefs, _ := cursorStore(t, 1, 0)
+	if err := prefs.Update(func(v *settings.Values) { v.Source = "album" }); err != nil {
+		t.Fatal(err)
+	}
+	api := &testAPI{}
+	a := New(api, nil, prefs, 3, t.TempDir())
+	if _, err := a.NextAnimation(context.Background()); !errors.Is(err, ErrEmptyGallery) {
+		t.Fatalf("expected empty album, got %v", err)
+	}
+	if len(api.requests) != 1 {
+		t.Fatalf("expected one empty page request, got %v", api.requests)
+	}
+	api.items = cursorItems(42)
+	wantCandidate(t, a, 42, 1)
+}

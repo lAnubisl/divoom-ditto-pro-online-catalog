@@ -8,11 +8,6 @@ import (
 	"time"
 )
 
-// Source owns candidate selection and persists its navigation cursor.
-type Source interface {
-	NextAnimation(context.Context) ([]byte, error)
-}
-
 type Runner struct {
 	settings *settings.Store
 	source   Source
@@ -25,14 +20,6 @@ type Runner struct {
 	lastError string
 	halted    bool
 }
-
-type Change uint8
-
-const (
-	SettingsChanged Change = iota
-	Reschedule
-	ManualTakeover
-)
 
 func New(prefs *settings.Store, source Source, display Display) *Runner {
 	return &Runner{settings: prefs, source: source, display: display, changed: make(chan struct{}, 1), next: time.Now()}

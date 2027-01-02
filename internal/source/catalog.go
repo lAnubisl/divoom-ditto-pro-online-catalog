@@ -10,10 +10,11 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"divoom-gallery-client/internal/gallery"
 )
+
+const maxCatalogPage = 10000
 
 type catalogKey struct {
 	kind string
@@ -32,9 +33,6 @@ type catalogEntry struct {
 }
 
 type catalogStore struct {
-	retryMu sync.Mutex
-	retryAt time.Time
-	backoff time.Duration
 	dir     string
 	entries sync.Map // catalogKey -> *catalogEntry, initialized on first use
 	names   sync.Map // catalogKey -> string, learned from the selectors
@@ -71,7 +69,7 @@ func (e *catalogEntry) snapshot() catalogData {
 }
 
 func (s *catalogStore) save(k catalogKey, page int, items []gallery.Item) error {
-	if page < 1 || page > 10000 {
+	if page < 1 || page > maxCatalogPage {
 		return fmt.Errorf("invalid catalog page %d", page)
 	}
 	ids := make([]int64, 0, len(items))

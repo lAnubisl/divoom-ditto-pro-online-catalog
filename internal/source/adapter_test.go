@@ -63,13 +63,13 @@ func TestFetchPageCachesOnlyLastParameterCombination(t *testing.T) {
 		{"category", 3, 1}, // Returning to an older key fetches it again.
 	}
 	for i, request := range requests {
-		first, err := adapter.fetchPage(context.Background(), request.kind, request.id, request.page)
+		first, err := adapter.online.cache.get(context.Background(), adapter.fetchAndCachePage, catalogKey{request.kind, request.id}, request.page)
 		if err != nil {
 			t.Fatal(err)
 		}
 		// Change the API response so the second call must return cached data.
 		api.items = cursorItems(int64(100 + i))
-		cached, err := adapter.fetchPage(context.Background(), request.kind, request.id, request.page)
+		cached, err := adapter.online.cache.get(context.Background(), adapter.fetchAndCachePage, catalogKey{request.kind, request.id}, request.page)
 		if err != nil || !reflect.DeepEqual(cached, first) {
 			t.Fatalf("cached page=%+v want=%+v err=%v", cached, first, err)
 		}
@@ -86,12 +86,12 @@ func TestFetchPageRetriesErrors(t *testing.T) {
 	api := &testAPI{pageError: errors.New("network timeout")}
 	prefs, _ := cursorStore(t, 1, 0)
 	adapter := New(api, nil, prefs, 3, t.TempDir())
-	if _, err := adapter.fetchPage(context.Background(), "category", 3, 1); !errors.Is(err, api.pageError) {
+	if _, err := adapter.online.cache.get(context.Background(), adapter.fetchAndCachePage, catalogKey{"category", 3}, 1); !errors.Is(err, api.pageError) {
 		t.Fatalf("expected page error: %v", err)
 	}
 	api.pageError = nil
 	api.items = cursorItems(42)
-	result, err := adapter.fetchPage(context.Background(), "category", 3, 1)
+	result, err := adapter.online.cache.get(context.Background(), adapter.fetchAndCachePage, catalogKey{"category", 3}, 1)
 	if err != nil || len(result.Items) != 1 || result.Items[0].ID != 42 || len(api.requests) != 2 {
 		t.Fatalf("failed response was not retried: result=%+v requests=%v err=%v", result, api.requests, err)
 	}

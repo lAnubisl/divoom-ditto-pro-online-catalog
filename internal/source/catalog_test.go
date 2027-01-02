@@ -170,12 +170,12 @@ func TestOfflineSkipsMissingAndRestoresOnline(t *testing.T) {
 	}
 	api.pageError = nil
 	api.items = cursorItems(22)
-	a.catalog.retryAt = time.Time{}
+	a.retry.retryAt = time.Time{}
 	if _, err := a.NextAnimation(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	v := prefs.Read()
-	if v.PreviousItemID != 22 || a.catalog.paused() {
+	if v.PreviousItemID != 22 || a.retry.paused() {
 		t.Fatal(v)
 	}
 }
