@@ -63,7 +63,7 @@ func TestRealAdapterAdvancesAfterUnsupportedAnimationAndRetriesOnWrap(t *testing
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	for i, id := range []int64{11, 12, 11} {
-		if err := runner.cycle(ctx, 0); !errors.Is(err, animation.ErrUnsupportedFormat) {
+		if err := runner.play(&cycle{ctx: ctx}); !errors.Is(err, animation.ErrUnsupportedFormat) {
 			t.Fatalf("expected unsupported candidate: %v", err)
 		}
 		if len(api.downloads) != i+1 || api.downloads[i] != id {

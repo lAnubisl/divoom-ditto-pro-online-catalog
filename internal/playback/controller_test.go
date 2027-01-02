@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"divoom-gallery-client/internal/rotation"
 	"divoom-gallery-client/internal/settings"
 )
 
@@ -14,9 +15,11 @@ type settingsObserver struct {
 	store *settings.Store
 	seen  settings.Values
 	calls int
+	event rotation.Change
 }
 
-func (r *settingsObserver) Changed(_, _ bool) {
+func (r *settingsObserver) Changed(event rotation.Change) {
+	r.event = event
 	r.seen, _ = r.store.Read()
 	r.calls++
 }
@@ -82,11 +85,11 @@ func TestTimingAndClockPreserveSourcePage(t *testing.T) {
 	if err := controller.SetTiming(2*time.Minute, 2*time.Second); err != nil {
 		t.Fatal(err)
 	}
-	if observer.seen.SourcePage != 7 {
+	if observer.event != rotation.Reschedule || observer.seen.SourcePage != 7 {
 		t.Fatal("timing change reset progress")
 	}
 	applied, err := controller.ApplyClock(context.Background(), settings.Clock{Style: 2, Color: "#abcdef"})
-	if err != nil || !applied {
+	if observer.event != rotation.ManualTakeover || err != nil || !applied {
 		t.Fatalf("apply clock: applied=%v err=%v", applied, err)
 	}
 	got, err := prefs.Read()

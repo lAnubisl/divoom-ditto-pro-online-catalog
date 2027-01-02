@@ -85,7 +85,7 @@ func TestRunnerUsesEachCandidateInAdapterOrder(t *testing.T) {
 	d := &testDisplay{}
 	r := New(newPreferences(t), s, d)
 	for i := 0; i < 5; i++ {
-		if err := r.cycle(context.Background(), 0); err != nil {
+		if err := r.play(&cycle{ctx: context.Background()}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -122,7 +122,7 @@ func testRunnerFailureStage(t *testing.T, stage string) {
 		}
 	}
 	r := New(newPreferences(t), s, d)
-	if err := r.cycle(context.Background(), 0); !errors.Is(err, failure) {
+	if err := r.play(&cycle{ctx: context.Background()}); !errors.Is(err, failure) {
 		t.Fatalf("lost failure: %v", err)
 	}
 	if s.requests != 1 || !reflect.DeepEqual(s.loads, []int64{1}) {
@@ -135,7 +135,7 @@ func testRunnerFailureStage(t *testing.T, stage string) {
 		t.Fatal("failed upload did not restore clock")
 	}
 	d.failure = nil
-	if err := r.cycle(context.Background(), 0); err != nil {
+	if err := r.play(&cycle{ctx: context.Background()}); err != nil {
 		t.Fatal(err)
 	}
 	if s.requests != 2 || !reflect.DeepEqual(s.loads, []int64{1, 2}) {
@@ -147,7 +147,7 @@ func TestRunnerReturnsSourceErrorsWithoutLoading(t *testing.T) {
 	for _, failure := range []error{source.ErrEmptyGallery, errors.New("page failed")} {
 		s := &testSource{nextError: failure}
 		r := New(newPreferences(t), s, &testDisplay{})
-		if err := r.cycle(context.Background(), 0); !errors.Is(err, failure) {
+		if err := r.play(&cycle{ctx: context.Background()}); !errors.Is(err, failure) {
 			t.Fatalf("lost source error: %v", err)
 		}
 		if s.requests != 1 || len(s.loads) != 0 {
@@ -169,6 +169,7 @@ func testRunnerCancellationStage(t *testing.T, stage string) {
 	s := &testSource{items: []gallery.Item{{ID: 1}, {ID: 2}}}
 	d := &testDisplay{}
 	r := New(newPreferences(t), s, d)
+	c := &cycle{ctx: ctx, cancel: cancel, duration: time.Hour}
 	switch stage {
 	case "before candidate":
 		cancel()
@@ -179,9 +180,9 @@ func testRunnerCancellationStage(t *testing.T, stage string) {
 	case "after send":
 		d.onSend = cancel
 	case "manual takeover":
-		d.onSend = func() { r.mu.Lock(); r.takeover = true; r.mu.Unlock(); cancel() }
+		d.onSend = func() { r.mu.Lock(); c.stop(ManualTakeover); r.mu.Unlock() }
 	}
-	if err := r.cycle(ctx, time.Hour); !errors.Is(err, context.Canceled) {
+	if err := r.play(c); !errors.Is(err, context.Canceled) {
 		t.Fatalf("lost cancellation: %v", err)
 	}
 	if d.locked {
@@ -202,7 +203,7 @@ func TestRunnerClockRestoreError(t *testing.T) {
 	d := &testDisplay{restoreError: failure}
 	r := New(newPreferences(t), s, d)
 	var restoreErr *clockRestoreError
-	err := r.cycle(context.Background(), 0)
+	err := r.play(&cycle{ctx: context.Background()})
 	if !errors.As(err, &restoreErr) || !errors.Is(err, failure) {
 		t.Fatalf("lost clock restoration failure: %v", err)
 	}

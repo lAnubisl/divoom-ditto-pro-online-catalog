@@ -1,5 +1,7 @@
 package playback
 
+import "divoom-gallery-client/internal/rotation"
+
 type Runner interface {
-	Changed(immediate, takeover bool)
+	Changed(event rotation.Change)
 }

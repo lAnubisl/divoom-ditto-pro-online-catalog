@@ -4,6 +4,7 @@ package playback
 import (
 	"context"
 	"divoom-gallery-client/internal/gallery"
+	"divoom-gallery-client/internal/rotation"
 	"divoom-gallery-client/internal/settings"
 	"time"
 )
@@ -32,25 +33,25 @@ func (c *Controller) command(action func() error) error {
 	}
 }
 
-func (c *Controller) update(change func(*settings.Values), immediate, takeover bool) error {
+func (c *Controller) update(change func(*settings.Values), event rotation.Change) error {
 	if err := c.settings.Update(change); err != nil {
 		return &Error{Stage: "settings", Err: err}
 	}
-	c.runner.Changed(immediate, takeover)
+	c.runner.Changed(event)
 	return nil
 }
 
-func (c *Controller) pause(takeover bool) error {
-	return c.update(func(v *settings.Values) { v.Enabled = false }, false, takeover)
+func (c *Controller) pause(event rotation.Change) error {
+	return c.update(func(v *settings.Values) { v.Enabled = false }, event)
 }
 
 func (c *Controller) Pause() error {
-	return c.command(func() error { return c.pause(false) })
+	return c.command(func() error { return c.pause(rotation.SettingsChanged) })
 }
 
 func (c *Controller) Resume() error {
 	return c.command(func() error {
-		return c.update(func(v *settings.Values) { v.Enabled = true }, true, false)
+		return c.update(func(v *settings.Values) { v.Enabled = true }, rotation.Reschedule)
 	})
 }
 
@@ -62,13 +63,13 @@ func (c *Controller) SetSource(kind string, id int64, name string) error {
 				v.PreviousItemID = 0
 			}
 			v.Source, v.SourceID, v.SourceName = kind, id, name
-		}, false, false)
+		}, rotation.SettingsChanged)
 	})
 }
 
 func (c *Controller) SetTiming(interval, duration time.Duration) error {
 	return c.command(func() error {
-		return c.update(func(v *settings.Values) { v.Interval = interval.String(); v.Duration = duration.String() }, true, false)
+		return c.update(func(v *settings.Values) { v.Interval = interval.String(); v.Duration = duration.String() }, rotation.Reschedule)
 	})
 }
 
@@ -76,7 +77,7 @@ func (c *Controller) manual(ctx context.Context, action func() error) error {
 	return c.command(func() error {
 		// Persist the pause and cancel automatic work before waiting for the device.
 		// A failed command deliberately leaves playback paused.
-		if err := c.pause(true); err != nil {
+		if err := c.pause(rotation.ManualTakeover); err != nil {
 			return err
 		}
 		if err := c.display.Lock(ctx); err != nil {
